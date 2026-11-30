@@ -1,7 +1,4 @@
-# encoding: utf8
-
-
-# Region codes:
+'''Contains collections of region codes for various treatment sites.'''
 
 # Brain:
 brain_whole_codes = [401]
@@ -14,7 +11,7 @@ als_codes = [122, 123, 124]
 # Breast:
 breast_partial_l_codes = [273]
 breast_partial_r_codes = [274]
-breast_partial_codes = breast_partial_l_codes + breast_partial_r_codes 
+breast_partial_codes = breast_partial_l_codes + breast_partial_r_codes
 breast_whole_l_codes = [239]
 breast_whole_r_codes = [240]
 breast_whole_codes = breast_whole_l_codes + breast_whole_r_codes + [275]
@@ -66,16 +63,17 @@ palliative_other_codes.extend((375, 376, 377, 378, 387, 388, 389, 390, 393, 394,
 palliative_codes = palliative_head_codes + palliative_neck_codes + palliative_thorax_codes + palliative_thorax_and_abdomen_codes + palliative_abdomen_codes + palliative_abdomen_and_pelvis_codes + palliative_pelvis_codes + palliative_other_codes
 palliative_columna_codes = list(range(517, 526+1))
 palliative_columna_codes.extend((512, 416, 417, 418, 419))
-# All bone codes:
+
+# Bone codes:
 bone_codes = list(range(501, 506+1)) + list(range(512, 514+1)) + list(range(517, 527+1)) + list(range(530, 538+1)) + list(range(541, 546+1)) + list(range(549, 550+1)) + list(range(553, 554+1)) + list(range(561, 578+1)) + list(range(585, 590+1)) + list(range(593, 594+1))
 
-# Extremities:
-extremity_codes = list(range(46, 61+1)) + list(range(80, 91+1)) + list(range(261, 272+1)) + list(range(375, 394+1)) + list(range(561, 572+1)) + list(range(575, 594+1))
-
-# Palliative: Stereotactic
+# Stereotactic:
 stereotactic_pelvis_codes = [513, 514, 541, 542, 543, 544, 545, 546, 573, 574, 575, 576, 577, 578, 585, 586]
 stereotactic_spine_thorax_codes = [518, 519, 520, 521, 522]
 stereotactic_spine_pelvis_codes = [523, 524, 525, 527]
 
 # Whole pelvis:
 whole_pelvis_codes = [512]
+
+# Extremities:
+extremity_codes = list(range(46, 61+1)) + list(range(80, 91+1)) + list(range(261, 272+1)) + list(range(375, 394+1)) + list(range(561, 572+1)) + list(range(575, 594+1))

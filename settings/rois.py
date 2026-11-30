@@ -1,4 +1,4 @@
-# encoding: utf8
+'''Contains a library of ROIs (OARs, targets and miscellaneous ROIs).'''
 
 # Import local files:
 import colors as COLORS
@@ -23,14 +23,14 @@ bronchi_lobar_l = ROI.ROI('BronchiLobar_L','Organ', COLORS.bronchi_lobar)
 bronchi_lobar_r = ROI.ROI('BronchiLobar_R','Organ', COLORS.bronchi_lobar)
 chestwall = ROI.ROI('Chestwall', 'Organ', COLORS.chestwall)
 colon = ROI.ROI('Colon','Organ', COLORS.colon)
-cornea_l = ROI.ROI('Cornea_L', 'Organ', COLORS.cornea) 
+cornea_l = ROI.ROI('Cornea_L', 'Organ', COLORS.cornea)
 cornea_r = ROI.ROI('Cornea_R', 'Organ', COLORS.cornea)
 hippocampus_l = ROI.ROI('Hippocampus_L','Organ', COLORS.hippocampus)
 hippocampus_r = ROI.ROI('Hippocampus_R','Organ', COLORS.hippocampus)
 levator_ani = ROI.ROI('LevatorAni', 'Organ', COLORS.levator_ani)
 nasal_cavity = ROI.ROI('NasalCavity', 'Organ', COLORS.nasal_cavity)
 prostate_bed = ROI.ROI('SurgicalBed', 'Ctv', COLORS.prostate_bed)
-retina_l = ROI.ROI('Retina_L', 'Organ', COLORS.retina) 
+retina_l = ROI.ROI('Retina_L', 'Organ', COLORS.retina)
 retina_r = ROI.ROI('Retina_R', 'Organ', COLORS.retina)
 ribs_l = ROI.ROI('Ribs_L','Organ', COLORS.ribs)
 ribs_r = ROI.ROI('Ribs_R','Organ', COLORS.ribs)

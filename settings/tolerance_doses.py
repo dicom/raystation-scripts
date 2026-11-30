@@ -1,10 +1,12 @@
-# encoding: utf8
+'''Contains a collection of alpha/beta ratios, reference number of fractions
+and tolerance doses used for various treatment sites.
+'''
 
 # Import local files:
 import tolerance as EQD
 
 
-# Alpha/beta values:
+# Reference alpha/beta values:
 ab_kidney = 2
 ab_kidneys = 2
 ab_lung = 3
@@ -75,7 +77,6 @@ fractions_sbrt_3 = 3
 fractions_sbrt_5 = 5
 fractions_sbrt_8 = 8
 fractions_sbrt_1 = 1
-# Til ny prosedyre, del av hjerne og total hjerne
 fractions_brainstem_surface = 30
 fractions_brainstem_core = 27
 fractions_optic_nerve = 27.5
@@ -93,14 +94,10 @@ fractions_lacrimal = 12.5
 fractions_retina = 22.5
 fractions_skin = 12.5
 
-# Example:
-# EQD.Tolerance(organ, endpoint, alphabeta, nr_fractions, dose, criteria, comment)
+# Tolerance example:
+# tolerance = EQD.Tolerance(organ, endpoint, alphabeta, nr_fractions, dose, criteria, comment)
 
 # Conventional RT:
-
-# Head
-
-
 # Partial brain
 lens_v003_adx = EQD.Tolerance('Lens_L','Some failure', ab_lens, fractions_lens, 10, 'Maximum dose at less than 0.03cc volume', 'Conventional RT')
 brain_v003 = EQD.Tolerance('Brain','Some failure', ab_brain, fractions_brain, 60, 'Maximum dose at less than 0.03cc volume', 'Conventional RT')
@@ -172,7 +169,7 @@ spleen_lymphopenia_v09 = EQD.Tolerance('Spleen', 'Grade 3 lymphopenia', 10, 6.58
 spleen_lymphopenia_v05 = EQD.Tolerance('Spleen', 'Grade 3 lymphopenia', 10, 8.93, 17.86, 'Volume receiving tolerance dose being less than 5 %', 'Conventional RT')
 
 
-# Bi-daily (30fx*1.5 Gy):
+# Thorax bi-daily (30fx*1.5 Gy):
 heart_mean_bid_30fx = EQD.Tolerance('Heart', 'Heart toxicity', ab_heart, 30, 18.7, 'Mean', 'Conventional RT')
 heart_v25_bid_30fx = EQD.Tolerance('Heart', 'Heart toxicity', ab_heart, 30, 44.6, 'Volume receiving tolerance dose being less than 30%', 'Conventional RT')
 lung_mean_bid_30fx = EQD.Tolerance('Lung', 'Radiation pneumonitis', ab_lung, 30, 18.7, 'Mean', 'Conventional RT')
@@ -181,7 +178,9 @@ esophagus_mean_bid_30fx = EQD.Tolerance('Esophagus', 'Esophagitis grade 3', ab_e
 esophagus_v17_bid_30fx = EQD.Tolerance('Esophagus', 'Esophagitis grade 3', ab_esophagus, 30, 54.7, 'Volume receiving tolerance dose being less than 5 cm3', 'Conventional RT')
 spinalcanal_bid_30fx = EQD.Tolerance('SpinalCanal', 'Myelopathy', ab_spinalcord, 30, 47.1, 'Volume receiving tolerance dose being less than 0.03 cm^3', 'Conventional RT')
 spinalcanal_chemo_bid_30fx = EQD.Tolerance('SpinalCanal', 'Myelopathy', ab_spinalcord, 30, 43.9, 'Volume receiving tolerance dose being less than 0.03 cm^3', 'Conventional RT')
-# Bi-daily (40fx*1.5 Gy):
+
+
+# Thorax bi-daily (40fx*1.5 Gy):
 heart_mean_bid_40fx = EQD.Tolerance('Heart', 'Heart toxicity', ab_heart, 40, 19.6, 'Mean', 'Conventional RT')
 heart_v25_bid_40fx = EQD.Tolerance('Heart', 'Heart toxicity', ab_heart, 40, 48.3, 'Volume receiving tolerance dose being less than 30%', 'Conventional RT')
 lung_mean_bid_40fx = EQD.Tolerance('Lung', 'Radiation pneumonitis', ab_lung, 40, 19.6, 'Mean', 'Conventional RT')
@@ -277,7 +276,19 @@ bone_v1000cc = EQD.Tolerance('Bone', 'Reduced hemoglobin levels', ab_blood, 7.5,
 bone_v1520cc = EQD.Tolerance('Bone', 'Lymphopenia grade >= 2 after 2 years', ab_blood, 4.305, 8.61, 'Volume receiving tolerance dose being less than 1520 cm^3', 'Conventional RT')
 bone_v1250cc = EQD.Tolerance('Bone', 'Lymphopenia grade >= 2 after 2 years', ab_blood, 8.89, 17.78, 'Volume receiving tolerance dose being less than 1250 cm^3', 'Conventional RT')
 bone_v850cc  = EQD.Tolerance('Bone', 'Lymphopenia grade >= 2 after 2 years', ab_blood, 13.75, 27.5, 'Volume receiving tolerance dose being less than 850 cm^3', 'Conventional RT')
-# SBRT (PACE-B):
+
+
+# General / Palliative:
+bladder_v50_quantec = EQD.Tolerance('Bladder','Grade >= 3 late RTOG', ab_bladder, 41, 65, 'Volume receiving tolerance dose being less than 50 %', 'Conventional RT')
+heart_mean_quantec = EQD.Tolerance('Heart', 'Pericarditis', ab_heart, 25, 26, 'Mean', 'Conventional RT')
+heart_v46_quantec = EQD.Tolerance('Heart', 'Pericarditis', ab_heart, 25, 30, 'Volume receiving tolerance dose being less than 46 %', 'Conventional RT')
+liver_mean = EQD.Tolerance('Liver', 'Classic RILD (QUANTEC)', ab_liver, 15, 30, 'Mean', 'Conventional RT')
+spleen_mean = EQD.Tolerance('Spleen', 'Lymphopenia', ab_spleen, 25, 10, 'Mean', 'Conventional RT')
+stomach_min = EQD.Tolerance('Stomach', 'Ulceration', ab_stomach, 25, 45, 'Volume receiving tolerance dose being no more than 0 cm^3', 'Conventional RT')
+
+
+# SBRT:
+# Prostate (PACE-B):
 bladder_paceb1 = EQD.Tolerance('Bladder', 'GU tox', ab_bladder, 5, 37, 'Volume receiving tolerance dose being less than 20 cm^3', 'SBRT')
 bladder_paceb2 = EQD.Tolerance('Bladder', 'GU tox', ab_bladder, 5, 18.1, 'Volume receiving tolerance dose being less than 40 %', 'SBRT')
 bladder_paceb3 = EQD.Tolerance('Bladder', 'GU tox', ab_bladder, 5, 37, 'Volume receiving tolerance dose being less than 10 cm^3', 'SBRT')
@@ -291,20 +302,6 @@ rectum_paceb2 = EQD.Tolerance('Rectum', 'GI tox', ab_rectum, 5, 18.1, 'Volume re
 rectum_paceb3 = EQD.Tolerance('Rectum', 'GI tox', ab_rectum, 5, 29, 'Volume receiving tolerance dose being less than 20 %', 'SBRT')
 rectum_paceb4 = EQD.Tolerance('Bladder', 'GU tox', ab_bladder, 5, 36, 'Volume receiving tolerance dose being less than 1 cm^3', 'SBRT')
 urethra_paceb1 = EQD.Tolerance('Urethra', 'GU tox', ab_bladder, 5, 42, 'Volume receiving tolerance dose being less than 50 %', 'SBRT')
-
-# General / Palliative:
-bladder_v50_quantec = EQD.Tolerance('Bladder','Grade >= 3 late RTOG', ab_bladder, 41, 65, 'Volume receiving tolerance dose being less than 50 %', 'Conventional RT')
-heart_mean_quantec = EQD.Tolerance('Heart', 'Pericarditis', ab_heart, 25, 26, 'Mean', 'Conventional RT')
-heart_v46_quantec = EQD.Tolerance('Heart', 'Pericarditis', ab_heart, 25, 30, 'Volume receiving tolerance dose being less than 46 %', 'Conventional RT')
-liver_mean = EQD.Tolerance('Liver', 'Classic RILD (QUANTEC)', ab_liver, 15, 30, 'Mean', 'Conventional RT')
-spleen_mean = EQD.Tolerance('Spleen', 'Lymphopenia', ab_spleen, 25, 10, 'Mean', 'Conventional RT')
-stomach_min = EQD.Tolerance('Stomach', 'Ulceration', ab_stomach, 25, 45, 'Volume receiving tolerance dose being no more than 0 cm^3', 'Conventional RT')
-
-
-
-
-# SBRT:
-
 
 # Lung SBRT 3 fractions
 brachial_sbrt_3fx = EQD.Tolerance('BrachialPlexus_L/R', 'Grade 3+ neuropathy', ab_brachial, fractions_sbrt_5, 24, 'Volume receiving tolerance dose being less than 0.1 cm3', 'SBRT')
@@ -413,7 +410,6 @@ brain_srt_5fx = EQD.Tolerance('Brain', 'Necrosis', ab_brain, 5, 24, 'Volume rece
 skin_srt_5fx_v0_1 = EQD.Tolerance('Skin', 'Ulceration', ab_skin, 5, 39.5, 'Volume receiving tolerance dose being less than 0.1 cm3', 'SBRT')
 skin_srt_5fx_v10 = EQD.Tolerance('Skin', 'Ulceration', ab_skin, 5, 36.5, 'Volume receiving tolerance dose being less than 10 cm3', 'SBRT')
 spinal_cord_srt_5fx = EQD.Tolerance('SpinalCord', 'Myelopathy', ab_spinalcord, 5, 25.3, 'Volume receiving tolerance dose being less than 0.035 cm3', 'SBRT')
-
 
 
 # Bone/Spine SBRT 1 fraction

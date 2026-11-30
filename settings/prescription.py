@@ -1,14 +1,31 @@
-# encoding: utf8
+'''Contains a Prescription class, as well as a collection of "known"
+prescriptions for various regions, and functions for creating
+and validating Prescription instances.
+'''
 
 # Import local files:
 import region_codes as RC
 import rois as ROIS
 import structure_set_functions as SSF
 
-# Prescription class - holds information on total dose, nr of fractions and fraction dose.
+
 class Prescription(object):
+  '''Handles prescription information (dose, fractions, target ROI and region code).'''
 
   def __init__(self, total_dose, nr_fractions, type, volume_percent=None, target=None, region_code=-1):
+    '''Initializes the Prescription instance.
+
+    Args:
+      total_dose (float): The total prescribed dose.
+      nr_fractions (int): The number of fractions to be used delivering the prescribed dose.
+      type (str): How the dose is prescribed (e.g. "MedianDose" or "DoseAtVolume").
+      volume_percent (float): The percentage value to be used for a "DoseAtVolume" prescription (e.g. 0-100).
+        Defaults to None.
+      target (str): Name of the target ROI for which the dose is prescribed.
+        Defaults to None.
+      region_code (int): An integer indicating which region is to be treated
+        (based on the Norwegian region code system). Defaults to -1.
+    '''
     # Verify input:
     assert 1 <= total_dose <= 100, "total_dose is not in a valid range (1-100): %r" % total_dose
     assert 1 <= nr_fractions <= 40, "nr_fractions is not in a valid range (1-40): %r" % nr_fractions
@@ -27,28 +44,47 @@ class Prescription(object):
     # If DVH prescription type is used, we need to set the volume percent:
     if type == 'DoseAtVolume':
       # Verify that we have a valid DVH value (range 0-100):
-      assert 0 <= volume_percent <= 100, "volume_percent is not in a valid range (0-100) (which it must be when DoseAtVolume type prescription is used) %r" % volume_percent 
+      assert 0 <= volume_percent <= 100, "volume_percent is not in a valid range (0-100) (which it must be when DoseAtVolume type prescription is used) %r" % volume_percent
       self.volume_percent = volume_percent
     else:
       # MedianDose:
       self.volume_percent = 50
-        
-  # Override the default implementation of equality.
+
   def __eq__(self, other):
+    '''Checks eqality with another Prescription instance.
+
+    Args:
+      other (Prescription): A Prescription instance to be compared against self.
+
+    Returns:
+      bool: True if all parameters are equal. False if not.
+    '''
     if isinstance(other, Prescription):
       return [self.total_dose, self.nr_fractions, self.type, self.volume_percent, self.target] == [other.total_dose, other.nr_fractions, other.type, other.volume_percent, other.target]
     return NotImplemented
-  
-  # Overrides the default implementation of hash.
+
   def __hash__(self):
+    '''Gives a hash of the Prescription instance.
+
+    Returns:
+      int: A hash of the parameters of the instance.
+    '''
     return hash(tuple(sorted(self.__dict__.items())))
-  
-  # Gives a description (string) of this Prescription object.
+
   def description(self):
+    '''Gives a description of this Prescription object.
+
+    Returns:
+      str: A description of the instance.
+    '''
     return str(self.total_dose) + " Gy / " + str(self.nr_fractions) + " fx @ D" + str(self.volume_percent)
-  
-  # Gives True if the prescription is stereotactic and False if not.
+
   def is_stereotactic(self):
+    '''Checks if the Prescription is stereotactic.
+
+    Returns:
+      bool: True if the Prescription is stereotactic. False if not.
+    '''
     result = False
     if self.type == 'DoseAtVolume' and self.volume_percent >= 95:
       result = True
@@ -191,11 +227,21 @@ palliative = [
 ]
 
 
-# Creates a Prescription from the given dose and nr of fractions,
-# automatically assigning the prescription type based on it.
-# This method is used because we don't have a selection of Conformal/Stereotactic
-# in our PLAN script (i.e. it has to be inferred).
 def create_prescription(total_dose, nr_fractions, region_code, ss):
+  '''Creates a Prescription from the given dose and nr of fractions,
+  automatically inferring the prescription type based on dose/fraction/region code information.
+
+  Args:
+    total_dose (float): The total prescribed dose.
+      nr_fractions (int): The number of fractions to be used delivering the prescribed dose.
+      type (str): How the dose is prescribed (e.g. "MedianDose" or "DoseAtVolume").
+      region_code (int): An integer indicating which region is to be treated
+        (based on the Norwegian region code system). Defaults to -1.
+      ss (PyScriptObject): A RayStation StructureSet instance.
+
+  Returns:
+    Prescription: The created Prescription instance.
+  '''
   # Verify input:
   assert 1 <= total_dose <= 100, "total_dose is not in a valid range (1-100): %r" % total_dose
   assert 1 <= nr_fractions <= 40, "nr_fractions is not in a valid range (1-40): %r" % nr_fractions
@@ -226,9 +272,16 @@ def create_prescription(total_dose, nr_fractions, region_code, ss):
   return p
 
 
-# Validates the prescription which has been selected against the known prescriptions for each treatment region.
-# If the prescription is recognized, returns True, and if not returns False.
 def validate_prescription(prescription):
+  '''Validates the prescription which has been given against the known
+  prescriptions for each treatment region.
+
+  Args:
+    prescription (Prescription): A Prescription instance to be validated.
+
+  Returns:
+    bool: True if Prescription is validated. False if not.
+  '''
   # Verify input:
   assert type(prescription) is Prescription, "prescription is not a Prescription: %r" % prescription
   # The return parameter:
