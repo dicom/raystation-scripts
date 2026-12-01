@@ -1,10 +1,3 @@
-# Class that creates a text box GUI to get information on region code, fraction dose, number of fractions and initials
-#
-# Authors:
-# Marit Funderud / Christoffer Lervåg
-# Helse Møre og Romsdal HF
-
-
 # Import system libraries:
 from tkinter import *
 from tkinter import messagebox
@@ -13,12 +6,22 @@ import os
 # Import local files:
 import user_list as USERS
 
-# The FractionationFrame contains 4 text fields: Region code, fraction dose, number of fractions, and initials.
-class FractionationFrame(Frame):
 
-  # Creates the instance.
-  def __init__(self, the_window, rc='', fd='', nr=''):
-    Frame.__init__(self, the_window,bg = 'white')
+class FractionationFrame(Frame):
+  '''Handles the setup of fractionation for a treatment plan.
+  The GUI contains 4 text fields: Region code, fraction dose, number of fractions, and initials.
+  '''
+
+  def __init__(self, root, rc='', fd='', nr=''):
+    '''Initializes the FractionationFrame instance with the relevant parameters.
+
+    Args:
+      root (Tk): A Tk root window instance.
+      rc (int): A region code. Defaults to an empty string.
+      fd (float): Fraction dose. Defaults to an empty string.
+      nr (int): Number of fractions. Defaults to an empty string.
+    '''
+    Frame.__init__(self, root,bg = 'white')
     self.rc = rc
     self.fd = fd
     self.nr = nr
@@ -28,18 +31,16 @@ class FractionationFrame(Frame):
     w = 350
     x = 1100
     y = 500
-    the_window.geometry('%dx%d+%d+%d' % (w, h, x, y))
-    the_window.title("Fraksjonering")
-    the_window.configure(bg = 'white')
+    root.geometry('%dx%d+%d+%d' % (w, h, x, y))
+    root.title("Fraksjonering")
+    root.configure(bg = 'white')
 
-
-  # Quits if the cancel button is clicked.
   def cancel_clicked(self, event=None):
+    '''Handles the event of a click on the Cancel-button, which closes the window.'''
     self.quit()
 
-
-  # Set up the GUI elements.
   def create_widgets(self):
+    '''Creates the visual elements of the GUI.'''
     w = 13
     wl = 127
     # Empty label (just to make the window look nice):
@@ -85,9 +86,12 @@ class FractionationFrame(Frame):
     # Sets focus to this text box:
     self.region_code_entry.focus()
 
-
-  # This function the results from the user input (returned in 4 separate parameters).
   def get_results(self):
+    '''Collects the results from the user input.
+
+    Returns:
+      int, float, float, str: Returns 4 parameters: region_code, fraction_dose, nr_fractions, initials
+    '''
     # Collect region code:
     if 0 < int(self.region_code_entry.get()) < 595:
       region_code = int(self.region_code_entry.get())
@@ -113,18 +117,24 @@ class FractionationFrame(Frame):
       messagebox.showinfo("Ugyldige initialer.","Ugyldige initialer." )
       sys.exit(0)
     # Return the collected parameters:
-    return (region_code,fraction_dose,number_of_fractions,initials)
+    return (region_code, fraction_dose, number_of_fractions, initials)
 
-
-  # Handles the shut down of the UI when the OK button is clicked.
   def ok_clicked(self, event=None):
+    '''Handles the event of a click on the OK-button, closing the window.
+
+    Returns:
+      bool: True.
+    '''
     self.ok = True
     self.quit()
     return self.ok
 
-
-  # Returns initials derived from the windows user name.
   def user_initials(self):
+    '''Gives the initials derived from the windows user name.
+
+    Returns:
+      str: The initials corresponding to the user currenlty logged on to the Windows environment.
+    '''
     user_name = os.getlogin()
     users = USERS.UserList("C:\\temp\\raystation-scripts\\config\\users.tsv")
     initials = users.get_initials(user_name)
