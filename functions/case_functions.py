@@ -1,4 +1,4 @@
-# encoding: utf8
+'''This file contains a collection of convenience functions for RayStation Case instances.'''
 
 # Import local files:
 import beam_set_functions as BSF
@@ -7,11 +7,20 @@ import region_codes as RC
 import structure_set_functions as SSF
 import rois as ROIS
 
-# Contains a collection of case functions.
 
-
-# Set up plan, making sure the plan name does not already exist. If the plan name exists, (1), (2), (3) etc is added behind the name.
 def create_plan(case, examination, region_text, initials):
+  '''Creates a treatment plan, making sure the plan gets a unique name.
+  If the desired plan name exists, (1), (2), (3) etc is added behind the name.
+
+  Args:
+    case (PyScriptObject): A RayStation Case instance.
+    examination (PyScriptObject): A RayStation Examination instance.
+    region_text (str): The name of the treatment plan (typically an anatomical name, e.g. Bladder).
+    initials (str): The initials of the treatment planner.
+
+  Returns:
+    PyScriptObject: The created treatment plan.
+  '''
   name = region_text
   name_conflict = False
   for p in case.TreatmentPlans:
@@ -31,16 +40,58 @@ def create_plan(case, examination, region_text, initials):
   plan = case.AddNewPlan(PlanName = name, ExaminationName = examination.Name, PlannedBy = initials)
   return plan
 
+def determine_patient_position(examination):
+  '''Gives the patient position description (e.q. "HeadFirstSupine")
+  based on the abbreviation (e.q. "HFS").
 
-# Loads a plan in the RayStation GUI. This is used when a new plan is created by script, in which case
-# it is not automatically loaded in the GUI.
+  Args:
+    examination (PyScriptObject): A RayStation Examination instance.
+
+  Returns:
+    str: A patient position description.
+  '''
+  patient_position = "HeadFirstSupine"
+  if examination.PatientPosition == 'FFS':
+    patient_position = "FeetFirstSupine"
+  elif examination.PatientPosition == 'HFP':
+    patient_position = "HeadFirstProne"
+  elif examination.PatientPosition == 'FFP':
+    patient_position = "FeetFirstProne"
+  return patient_position
+
+def is_head_first_supine(examination):
+  '''Determines if the Examination's Patient position is "HFS".
+
+  Args:
+    examination (PyScriptObject): A RayStation Examination instance.
+
+  Returns:
+    bool: True if patient position is "HFS". False if not.
+  '''
+  if determine_patient_position(examination) == 'HeadFirstSupine':
+    return True
+  else:
+    return False
+
 def load_plan(case, plan):
+  '''Loads a treatment plan in the RayStation GUI. This is used when a new plan
+  is created by script, in which case it is not automatically loaded in the GUI.
+
+  Args:
+    case (PyScriptObject): A RayStation Case instance.
+    plan (PyScriptObject): A RayStation TreatmentPlan instance.
+  '''
   current_plan = case.QueryPlanInfo(Filter = {'Name': plan.Name})
   case.LoadPlan(PlanInfo = current_plan[0])
 
+def set_isodoses(case, ss, prescription):
+  '''Sets isodose lines based on what kind of case/structure set/prescription we have.
 
-# Sets isodose lines.
-def determine_isodoses(case, ss, prescription):
+  Args:
+    case (PyScriptObject): A RayStation Case instance.
+    ss (PyScriptObject): A RayStation StructureSet instance.
+    prescription (Prescription): A Prescription instance.
+  '''
   # Configure case isodose settings (relative and prescription dose):
   case.CaseSettings.DoseColorMap.PresentationType = 'Relative'
   case.CaseSettings.DoseColorMap.ReferenceValue = prescription.total_dose*100
@@ -76,23 +127,3 @@ def determine_isodoses(case, ss, prescription):
     ISODOSES.stereotactic.apply_to(case)
   else:
     ISODOSES.standard.apply_to(case)
-
-
-# Gives the patient position description (e.q. HeadFirstSupine) based on the abbreviation (e.q. HFS).
-def determine_patient_position(examination):
-  patient_position = "HeadFirstSupine"
-  if examination.PatientPosition == 'FFS':
-    patient_position = "FeetFirstSupine"
-  elif examination.PatientPosition == 'HFP':
-    patient_position = "HeadFirstProne"
-  elif examination.PatientPosition == 'FFP':
-    patient_position = "FeetFirstProne"
-  return patient_position
-
-
-# Returns True if patient position is head first supine and False if not.
-def is_head_first_supine(examination):
-  if determine_patient_position(examination) == 'HeadFirstSupine':
-    return True
-  else:
-    return False

@@ -73,7 +73,7 @@ def main():
   # Load mosaiq patient:
   mq_patient = mosaiq.Patient.find_by_ida(patient.PatientID)
 
-  
+
   # Load patient model, examination and structure set:
   pm = case.PatientModel
   examination = get_current("Examination")
@@ -210,7 +210,7 @@ def main():
 
 
   # Determines and sets up isodoses based on region code and fractionation:
-  CF.determine_isodoses(case, ss, prescription)
+  CF.set_isodoses(case, ss, prescription)
 
   # Loads the plan (performed after beam set is created,
   # as this is the only way the CT-images appears in Plan Design and Plan Optimization when the plan is loaded):

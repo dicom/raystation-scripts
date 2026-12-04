@@ -49,18 +49,18 @@ def main():
     patient_db = get_current('PatientDB')
   except SystemError:
     raise IOError("No case loaded.")
-  
+
   # Get patient model, examination and structure set:
   pm = case.PatientModel
   examination = get_current("Examination")
   ss = PMF.get_structure_set(pm, examination)
 
   # Handle existing ROIs (if there are any):
-  my_window = GUIF.handle_existing_rois(pm, ss)
+  root = GUIF.handle_existing_rois(pm, ss)
 
   # Create initial radiobutton object, then recursively iterate it to collect all user choices:
   regions = RB.RadioButton('Behandlingsregion', 'Velg behandlingsregion:', DC.regions)
-  choices = GUIF.collect_choices(regions, my_window, [])
+  choices = GUIF.collect_choices(regions, root, [])
 
   # Create patient model setup (site):
   site = PMS.PatientModelSetup(patient_db, pm, examination, ss, choices, targets = [], oars = [])

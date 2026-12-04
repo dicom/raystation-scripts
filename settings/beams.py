@@ -28,7 +28,7 @@ def setup_beams(ss, examination, beam_set, isocenter, prescription, technique_na
     # 3D-CRT:
     # Assume extremities (and an AP opposed beams setup):
     BSF.create_two_beams(beam_set, isocenter, energy = '6', name1 = 'Forfra', name2 = 'Bakfra', gantry_angle1 = '0', gantry_angle2 = '180', collimator_angle1 = '0', collimator_angle2 = '0', iso_index=iso_index, beam_index=beam_index, bolus=bolus)
-    BSF.set_MU(beam_set,['Forfra','Bakfra'], [130, 130] )
+    BSF.set_monitor_units(beam_set,['Forfra','Bakfra'], [130, 130] )
   else:
     # VMAT:
     # Brain:
