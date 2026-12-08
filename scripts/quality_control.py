@@ -38,6 +38,7 @@ import test_p as TEST
 import raystation_utilities as RSU
 import ts_patient as TS_P
 import ts_case as TS_C
+import ts_examination as TS_EXAM
 import ts_poi as TS_POI
 import ts_roi as TS_ROI
 import ts_structure_set as TS_SS
@@ -385,6 +386,9 @@ def perform_quality_control(patient, case, plan):
   # Initialize test suite:
   ts_patient = TS_P.TSPatient(patient)
   ts_case = TS_C.TSCase(case, ts_patient=ts_patient)
+  for examination in case.Examinations:
+    if examination.EquipmentInfo.Modality == 'CT':
+      ts_examination = TS_EXAM.TSExamination(examination, ts_case=ts_case)
   for poi in case.PatientModel.PointsOfInterest:
     ts_poi = TS_POI.TSPOI(poi, ts_case=ts_case)
   for roi in case.PatientModel.RegionsOfInterest:
@@ -425,6 +429,10 @@ def perform_quality_control(patient, case, plan):
   ts_case.ctv_not_contracted_from_external_for_breast_case_with_virtual_bolus_test()
   ts_case.virtual_bolus_without_density_override_test()
   #ts_case.case_has_prosthesis_roi_if_metal_is_present_in_examination_test()
+
+  # Examination tests:
+  for ts_examination in ts_case.ts_examinations:
+    ts_examination.overlap_in_merged_reconstruction_test()
 
   # ROI tests:
   for ts_roi in ts_case.ts_rois:

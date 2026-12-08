@@ -26,6 +26,7 @@ class TSCase(object):
     # Related test suite objects:
     self.ts_patient = ts_patient
     self.ts_plan = None
+    self.ts_examinations = []
     self.ts_pois = []
     self.ts_rois = []
     self.ts_structure_sets = []
