@@ -138,10 +138,10 @@ class DefBreast(object):
         # Delete the ROI if the patient doesnt seem to have a breast string:
         if rg.HasContours():
           if rg.GetRoiVolume() < 0.5:
-            if not PMF.is_approved_roi_structure_in_one_of_all_structure_sets(pm, roi_name):
+            if not PMF.has_any_approved_structure_set(pm):
               pm.RegionsOfInterest[rg.OfRoi.Name].DeleteRoi()
         else:
-          if not PMF.is_approved_roi_structure_in_one_of_all_structure_sets(pm, roi_name):
+          if not PMF.has_any_approved_structure_set(pm):
             pm.RegionsOfInterest[rg.OfRoi.Name].DeleteRoi()
     # Override the density of the breast string to 'Air' (since it is not present on treatments):
     self.set_breaststring_density(pm)

@@ -94,7 +94,7 @@ def main():
   # Exclude ROIs from export:
   PMF.exclude_rois_from_export(pm)
   # Changes OrganType to "Other" for all ROIs in the given patient model which are of type "Undefined" or "Marker".
-  PMF.set_all_undefined_to_organ_type_other(pm)
+  PMF.set_all_undefined_rois_to_organ_type_other(pm)
 
 # Execution:
 if __name__ == "__main__":

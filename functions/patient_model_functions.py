@@ -1,7 +1,7 @@
-# encoding: utf8
+'''This file contains a collection of convenience functions for RayStation PatientModel instances.'''
+
+# Import system libraries:
 from __future__ import division
-from tkinter import *
-from tkinter import messagebox
 
 # Import local files:
 import colors as COLORS
@@ -12,26 +12,46 @@ import rois as ROIS
 import structure_set_functions as SSF
 
 
-# Returns True if a ROI with type 'Bolus' exists in this patient model (and False if not).
 def bolus(pm):
+  '''Indicates whether a Bolus exists in this patient model.
+
+  Args:
+    pm (PyScriptObject): A RayStation PatientModel instance.
+
+  Returns:
+    bool: True if a ROI with type 'Bolus' exists in patient model (and False if not).
+  '''
   match = False
   for roi in pm.RegionsOfInterest:
     if roi.Type == 'Bolus':
       match = True
   return match
 
-
-# Returns a list with the names of all ROIs of type 'Bolus' which exists in this patient model (and an empty list if none).
 def bolus_names(pm):
+  '''Gives a list of Bolus ROI names.
+
+  Args:
+    pm (PyScriptObject): A RayStation PatientModel instance.
+
+  Returns:
+    list[str]: A list with the names of all ROIs of type 'Bolus' which exists
+      in this patient model (or an empty list if none are present).
+  '''
   match = []
   for roi in pm.RegionsOfInterest:
     if roi.Type == 'Bolus':
       match.append(roi.Name)
   return match
 
-
-# Creates an algebra roi from a ROIAlgebra object.
 def create_algebra_roi(pm, examination, ss, roi):
+  '''Creates an algebra roi from a ROIAlgebra instance.
+
+  Args:
+    pm (PyScriptObject): A RayStation PatientModel instance.
+    examination (PyScriptObject): A RayStation Examination instance.
+    ss (PyScriptObject): A RayStation StructureSet instance.
+    roi (ROIAlgebra): A ROIAlgebra instance.
+  '''
   if not SSF.has_roi(ss, roi.name):
     rs_roi = pm.CreateRoi(Name = roi.name, Color = roi.color, Type = roi.type)
   else:
@@ -68,9 +88,15 @@ def create_algebra_roi(pm, examination, ss, roi):
     GUIF.handle_missing_roi_for_derived_rois(roi.name, missing)
   return rs_roi
 
-
-# Creates a couch (support) ROI from a couch template.
 def create_couch(patient_db, pm, ss, examination):
+  '''Creates a couch (support) ROI from a couch template.
+
+  Args:
+    patient_db (PyScriptObject): A RayStation PatientDB instance.
+    pm (PyScriptObject): A RayStation PatientModel instance.
+    ss (PyScriptObject): A RayStation StructureSet instance.
+    examination (PyScriptObject): A RayStation Examination instance.
+  '''
   exists = False
   for pm_roi in pm.RegionsOfInterest:
     if pm_roi.Name == 'Couch':
@@ -87,7 +113,7 @@ def create_couch(patient_db, pm, ss, examination):
       template = patient_db.LoadTemplatePatientModel(templateName = templateInfo[i]['Name'], lockMode = 'Read')
       if template.Name == 'Bordtopp tykk':
         pm.CreateStructuresFromTemplate(
-          SourceTemplate=template, 
+          SourceTemplate=template,
           SourceExaminationName= 'CT 1',
           SourceRoiNames=[ROIS.couch.name],
           SourcePoiNames=[],
@@ -99,7 +125,7 @@ def create_couch(patient_db, pm, ss, examination):
         ss = pm.StructureSets[examination.Name]
         couch_geometry = ss.RoiGeometries['Couch']
         couch_box = couch_geometry.GetBoundingBox()
-        # Box coordinates of examination:       
+        # Box coordinates of examination:
         examination_box = examination.Series[0].ImageStack.GetBoundingBox()
         # Slice thickness:
         slice_thickness = abs(examination.Series[0].ImageStack.SlicePositions[1] - examination.Series[0].ImageStack.SlicePositions[0])
@@ -125,14 +151,57 @@ def create_couch(patient_db, pm, ss, examination):
         # Rename the extended Couch:
         pm.RegionsOfInterest['Couch_extended'].Name = 'Couch'
 
+def create_dls_roi(pm, examination, roi_dls):
+  '''Creates deep learning segmentation ROI from a ROIDLS instance.
 
-# Creates an empty ROI from a ROI object.
+  Args:
+    pm (PyScriptObject): A RayStation PatientModel instance.
+    examination (PyScriptObject): A RayStation Examination instance.
+    roi_dls (ROIDLS): A ROIDLS instance.
+  '''
+  assert roi_dls.__class__.__name__ == 'ROIDLS', "roi_dls is not a ROIDLS: %r" % roi_dls
+  examination.RunDeepLearningSegmentationWithCustomRoiNames(ModelAndRoiNames={
+    roi_dls.model: {
+      roi_dls.name: roi_dls.lib_name
+    }
+  })
+
+def create_dls_rois(pm, examination, dls_rois):
+  '''Creates deep learning segmentation ROIs from a list of ROIDLS objects.
+
+  Args:
+    pm (PyScriptObject): A RayStation PatientModel instance.
+    examination (PyScriptObject): A RayStation Examination instance.
+    dls_rois (list[ROIDLS]): A list of DLS ROI instances.
+  '''
+  dls_dict = {}
+  for roi in dls_rois:
+    if roi.model in dls_dict:
+      # Model exists, add key-value pair:
+      dls_dict[roi.model][roi.name] = roi.lib_name
+    else:
+      # No ROIs added with this model yet, so we will create a dict for this model:
+      dls_dict[roi.model] = {roi.name: roi.lib_name}
+  examination.RunDeepLearningSegmentationWithCustomRoiNames(ModelAndRoiNames=dls_dict)
+
 def create_empty_roi(pm, roi):
+  '''Creates an empty ROI from a ROI object.
+
+  Args:
+    pm (PyScriptObject): A RayStation PatientModel instance.
+    roi (ROI): The ROI instance to be used for setting up the ROI.
+  '''
   pm.CreateRoi(Name = roi.name, Color = roi.color, Type = roi.type)
 
-
-# Creates a derived ROI geometry with a uniform margin expanded from a specified ROIExpanded object.
 def create_expanded_roi(pm, examination, ss, roi):
+  '''Creates a derived ROI geometry with a uniform margin expanded from a specified source ROI.
+
+  Args:
+    pm (PyScriptObject): A RayStation PatientModel instance.
+    examination (PyScriptObject): A RayStation Examination instance.
+    ss (PyScriptObject): A RayStation StructureSet instance.
+    roi (ROIExpanded): The instance to be used for setting up the expanded ROI.
+  '''
   pm.CreateRoi(Name = roi.name, Color = roi.color, Type = roi.type)
   # Get ROI geometry:
   roi_geometry = SSF.rg(ss, roi.name)
@@ -151,9 +220,14 @@ def create_expanded_roi(pm, examination, ss, roi):
   else:
     GUIF.handle_missing_roi_for_derived_rois(roi.name, [roi.source.name])
 
-
-# Creates an external ROI.
 def create_external_geometry(pm, examination, ss):
+  '''Creates an external ROI geometry.
+
+  Args:
+    pm (PyScriptObject): A RayStation PatientModel instance.
+    examination (PyScriptObject): A RayStation Examination instance.
+    ss (PyScriptObject): A RayStation StructureSet instance.
+  '''
   exists = False
   for roi in pm.RegionsOfInterest:
     if roi.Name == ROIS.external.name:
@@ -165,9 +239,13 @@ def create_external_geometry(pm, examination, ss):
   if ss.RoiGeometries[ROIS.external.name].IsRoiGeometryEditable():
     pm.RegionsOfInterest[ROIS.external.name].CreateExternalGeometry(Examination=examination, ThresholdLevel=None)
 
-
-# Creates a localization point (if one doesn't already exist).
 def create_localization_point(pm, examination):
+  '''Creates a localization point (if one doesn't already exist).
+
+  Args:
+    pm (PyScriptObject): A RayStation PatientModel instance.
+    examination (PyScriptObject): A RayStation Examination instance.
+  '''
   match = False
   for poi in pm.PointsOfInterest:
     if poi.Type == 'LocalizationPoint':
@@ -175,32 +253,14 @@ def create_localization_point(pm, examination):
   if not match:
     pm.CreatePoi(Examination = examination, Name = 'Ref', Color = COLORS.ref , Type = 'LocalizationPoint')
 
-
-# Creates deep learning segmentation ROI from a ROIDLS object.
-def create_dls_roi(pm, examination, roi_dls):
-  assert roi_dls.__class__.__name__ == 'ROIDLS', "roi_dls is not a ROIDLS: %r" % roi_dls
-  examination.RunDeepLearningSegmentationWithCustomRoiNames(ModelAndRoiNames={
-    roi_dls.model: {
-      roi_dls.name: roi_dls.lib_name
-    }
-  })
-
-
-# Creates deep learning segmentation ROIs from a list of ROIDLS objects.
-def create_dls_rois(pm, examination, dls_rois):
-  dls_dict = {}
-  for roi in dls_rois:
-    if roi.model in dls_dict:
-      # Model exists, add key-value pair:
-      dls_dict[roi.model][roi.name] = roi.lib_name
-    else:
-      # No ROIs added with this model yet, so we will create a dict for this model:
-      dls_dict[roi.model] = {roi.name: roi.lib_name}
-  examination.RunDeepLearningSegmentationWithCustomRoiNames(ModelAndRoiNames=dls_dict)
-
-
-# Creates model based ROIs.
 def create_model_roi(pm, examination, roi):
+  '''Creates model based ROIs.
+
+  Args:
+    pm (PyScriptObject): A RayStation PatientModel instance.
+    examination (PyScriptObject): A RayStation Examination instance.
+    roi (ROI): The ROI instance to be used for MBS initialization.
+  '''
   # Model based segmentation sometimes crashes. We need to catch these situations to allow scripts to go on:
   try:
     pm.MBSAutoInitializer(
@@ -218,9 +278,16 @@ def create_model_roi(pm, examination, roi):
       # Display a message to the user:
       GUIF.handle_failed_model_based_segmentation(roi.name)
 
-
-# Creates a POI (if one doesn't already exist with the same name).
 def create_poi(pm, examination, name, type, color):
+  '''Creates a POI (if one doesn't already exist with the same name).
+
+  Args:
+    pm (PyScriptObject): A RayStation PatientModel instance.
+    examination (PyScriptObject): A RayStation Examination instance.
+    name (str): Name of the POI.
+    type (str): The POI type.
+    color (str): Color of the POI.
+  '''
   match = False
   for poi in pm.PointsOfInterest:
     if poi.Name == name:
@@ -228,149 +295,15 @@ def create_poi(pm, examination, name, type, color):
   if not match:
     pm.CreatePoi(Examination = examination, Name = name, Color = color , Type = type)
 
-
-# Creates a ROI which is the posterior half of the source ROI in all slices.
-# Note that this function is somewhat slow, since it has to create a new ROI for every slice.
-def create_posterior_half(pm, examination, ss, source_roi, roi):
-  if SSF.has_named_roi_with_contours(ss, source_roi.name):
-    center_x = SSF.roi_center_x(ss, source_roi.name)
-    center_y = SSF.roi_center_y(ss, source_roi.name)
-    center_z = SSF.roi_center_z(ss, source_roi.name)
-    source_roi_box = ss.RoiGeometries[source_roi.name].GetBoundingBox()
-    x_min = source_roi_box[0].x
-    x_max = source_roi_box[1].x
-    x = source_roi_box[1].x - source_roi_box[0].x
-    boxes = []
-    boxes2 = []
-    for [contour_index, contour] in enumerate(ss.RoiGeometries[source_roi.name].PrimaryShape.Contours):
-      y_min = 9999
-      y_max = -9999
-      for coordinate in contour:
-        if coordinate.y > y_max:
-          y_max = coordinate.y
-        elif coordinate.y < y_min:
-          y_min = coordinate.y
-      length = round((abs(y_max - y_min)), 1)
-      center_y =y_max
-      delete_roi(pm, ROIS.box.name + str(contour_index))
-      box = pm.CreateRoi(Name = ROIS.box.name + str(contour_index), Color = ROIS.box.color, Type = ROIS.box.type)
-      pm.RegionsOfInterest[ROIS.box.name + str(contour_index)].CreateBoxGeometry(Size={ 'x': x, 'y': length, 'z': 0.3 }, Examination = examination, Center = { 'x': center_x, 'y': center_y, 'z': coordinate.z })
-      boxes.append(box)
-      boxes2.append(ROI.ROI(ROIS.box.name + str(contour_index), ROIS.box.type, ROIS.box.color))
-    subtraction = ROI.ROIAlgebra(roi.name, roi.type, roi.color, sourcesA = [source_roi], sourcesB = boxes2, operator = 'Intersection')
-    # In the rare case that this ROI already exists, delete it (to avoid a crash):
-    delete_roi(pm, subtraction.name)
-    create_algebra_roi(pm, examination, ss, subtraction)
-    for i in range(0, len(boxes)):
-      delete_roi(pm, boxes[i].Name)
-  else:
-    GUIF.handle_missing_roi_for_derived_rois(roi.name, source_roi.name)
-
-
-# Creates a ROI which is the posterior half of the source roi in all slices.
-# Note that this function is somewhat slow, since it has to create a new ROI for every slice.
-def create_posterior_half_fast(pm, examination, ss, source_roi, roi):
-  center_x = SSF.roi_center_x(ss, source_roi.name)
-  center_y = SSF.roi_center_y(ss, source_roi.name)
-  center_z = SSF.roi_center_z(ss, source_roi.name)
-  source_roi_box = ss.RoiGeometries[source_roi.name].GetBoundingBox()
-  x_min = source_roi_box[0].x
-  x_max = source_roi_box[1].x
-  x = source_roi_box[1].x - source_roi_box[0].x
-  boxes = []
-  boxes2 = []
-  for [contour_index, contour] in enumerate(ss.RoiGeometries[source_roi.name].PrimaryShape.Contours):
-    y_min = 9999
-    y_max = -9999
-    for coordinate in contour:
-      if coordinate.y > y_max:
-        y_max = coordinate.y
-      elif coordinate.y < y_min:
-        y_min = coordinate.y
-    length = round((abs(y_max - y_min)), 1)
-    center_y =y_max
-    delete_roi(pm, ROIS.box.name + str(contour_index))
-    box = pm.CreateRoi(Name = ROIS.box.name + str(contour_index), Color = ROIS.box.color, Type = ROIS.box.type)
-    i = 0
-    for i in range(0, contour_index):
-      if i % 3 == 0:
-        pm.RegionsOfInterest[ROIS.box.name + str(contour_index)].CreateBoxGeometry(Size={ 'x': x, 'y': length, 'z': 0.3 }, Examination = examination, Center = { 'x': center_x, 'y': center_y, 'z': coordinate.z })
-    boxes.append(box)
-    boxes2.append(ROI.ROI(ROIS.box.name + str(contour_index), ROIS.box.type, ROIS.box.color))
-  subtraction = ROI.ROIAlgebra(roi.name, roi.type, roi.color, sourcesA = [source_roi], sourcesB = boxes2, operator = 'Intersection')
-  # In the rare case that this ROI already exists, delete it (to avoid a crash):
-  delete_roi(pm, subtraction.name)
-  create_algebra_roi(pm, examination, ss, subtraction)
-  for i in range(0, len(boxes)):
-    delete_roi(pm, boxes[i].Name)
-
-
-# Creates a ROI which is the posterior half of the source roi in all slices.
-# Note that this function is somewhat slow, since it has to create a new ROI for every slice.
-def create_bottom_part_x_cm(pm, examination, ss, source_roi, roi, distance):
-  if SSF.has_named_roi_with_contours(ss, source_roi.name):
-    center_x = SSF.roi_center_x(ss, source_roi.name)
-    center_y = SSF.roi_center_y(ss, source_roi.name)
-    center_z = SSF.roi_center_z(ss, source_roi.name)
-    source_roi_box = ss.RoiGeometries[source_roi.name].GetBoundingBox()
-    x_min = source_roi_box[0].x
-    x_max = source_roi_box[1].x
-    x = source_roi_box[1].x - source_roi_box[0].x
-    y_min = source_roi_box[0].y
-    y_max = source_roi_box[1].y
-    y = source_roi_box[1].y - source_roi_box[0].y
-    z_min = source_roi_box[0].z
-    z = source_roi_box[1].z - source_roi_box[0].z
-    z_cutoff = z_min + distance/2
-    delete_roi(pm, ROIS.box.name)
-    box = pm.CreateRoi(Name = ROIS.box.name, Color = ROIS.box.color, Type = ROIS.box.type)
-    pm.RegionsOfInterest[ROIS.box.name].CreateBoxGeometry(Size={ 'x': x, 'y': y, 'z': distance}, Examination = examination, Center = { 'x': center_x, 'y': center_y, 'z': z_cutoff })
-    if not SSF.is_approved_roi_structure(ss, roi.name):
-      if is_approved_roi_structure_in_one_of_all_structure_sets(pm, roi.name):
-        intersection = ROI.ROIAlgebra(roi.name+"1", roi.type, roi.color, sourcesA = [source_roi], sourcesB = [ROIS.box], operator = 'Intersection')
-        # In the rare case that this ROI already exists, delete it (to avoid a crash):
-        delete_roi(pm, intersection.name)
-        create_algebra_roi(pm, examination, ss, intersection)
-        GUIF.handle_creation_of_new_roi_because_of_approved_structure_set(intersection.name)
-      else:
-        intersection = ROI.ROIAlgebra(roi.name, roi.type, roi.color, sourcesA = [source_roi], sourcesB = [ROIS.box], operator = 'Intersection')
-        # In the rare case that this ROI already exists, delete it (to avoid a crash):
-        delete_roi(pm, intersection.name)
-        create_algebra_roi(pm, examination, ss, intersection)
-    delete_roi(pm, ROIS.box.name)
-  else:
-    GUIF.handle_missing_roi_for_derived_rois(roi.name, source_roi.name)
-
-
-# Creates a grey value theshold ROI (grei_level_roi), which is intersected with source_roi. The end result is intersect_roi.
-# grei_level_roi is only used temporary and is deleted after use. If unsuccessful, the intersect_roi is also deleted.
-def create_grey_value_intersection_roi(pm, examination, ss, grey_level_roi, source_roi, intersection_roi, low_threshold, high_threshold):
-  # If the grey level threshold ROI already exists, delete it and re-create an empty ROI:
-  delete_roi(pm, grey_level_roi.name)
-  pm.CreateRoi(Name = grey_level_roi.name, Type = grey_level_roi.type, Color = grey_level_roi.color)
-  ss.RoiGeometries[grey_level_roi.name].OfRoi.GrayLevelThreshold(Examination = examination, LowThreshold = low_threshold, HighThreshold = high_threshold)
-  # Create the intersection ROI:
-  if not SSF.is_approved_roi_structure(ss, intersection_roi.name):
-    if is_approved_roi_structure_in_one_of_all_structure_sets(pm, intersection_roi.name):
-      intersection = ROI.ROIAlgebra(intersection_roi.name+"1", intersection_roi.type, intersection_roi.color, sourcesA = [source_roi], sourcesB = [grey_level_roi], operator = 'Intersection')
-      create_algebra_roi(pm, examination, ss, intersection)
-    else:
-      delete_roi(pm, intersection_roi.name)
-      intersection = ROI.ROIAlgebra(intersection_roi.name, intersection_roi.type, intersection_roi.color, sourcesA = [source_roi], sourcesB = [grey_level_roi], operator = 'Intersection')
-      create_algebra_roi(pm, examination, ss, intersection)
-  # Clean up: Delete the threshold ROI which was created:
-  if ss.RoiGeometries[grey_level_roi.name]:
-    delete_roi(pm, grey_level_roi.name)
-  # In case of failure (no volume or volume < 0.1 cm^3), delete the intersection ROI:
-  if ss.RoiGeometries[intersection_roi.name].HasContours():
-    if ss.RoiGeometries[intersection_roi.name].GetRoiVolume() < 0.1:
-      delete_roi(pm, intersection_roi.name)
-  else:
-    delete_roi(pm, intersection_roi.name)
-
-
-# Creates Cornea and Retina ROIs (based on geometric processing of the eye and lens ROIs).
 def create_cornea_and_retina_rois(pm, examination, ss):
+  '''Creates Cornea and Retina ROIs (based on geometric processing of the
+  eye and lens ROIs).
+
+  Args:
+    pm (PyScriptObject): A RayStation PatientModel instance.
+    examination (PyScriptObject): A RayStation Examination instance.
+    ss (PyScriptObject): A RayStation StructureSet instance.
+  '''
   for roi in [ROIS.eye_l, ROIS.eye_r]:
     # Configure for left or right side:
     if roi == ROIS.eye_l:
@@ -420,23 +353,19 @@ def create_cornea_and_retina_rois(pm, examination, ss):
     else:
       GUIF.handle_missing_roi_for_derived_rois(retina_roi.name, lens_roi.name)
 
- 
-# Checks if a given ROI takes part in an approved structure set.
-# FIXME: SS approval has been changed for 12A. Consider changing code related to this function.
-def is_approved_roi_structure_in_one_of_all_structure_sets(pm, roi_name):
-  match = False
-  for ss in pm.StructureSets:
-    for sub_ss in ss.SubStructureSets:
-      if sub_ss.Review:
-        if sub_ss.Review.ApprovalStatus == 'Approved':
-          match = True
-  return match  
-
-
-# As there can only be one External ROI, another external like ROI is created for brain stereotactic treatments,
-# called 'Body', where only the patient geometry is included (Fixation equipment is excluded).
-# This Body ROI is the same as the normal 'External' for other patient groups.
 def create_stereotactic_body_geometry(pm, examination, ss):
+  '''Creates a body ROI geometry for brain stereotactic cases.
+
+  As there can only be one External ROI, another external like ROI is created
+  for brain stereotactic treatments, called 'Body', where only the patient
+  anatomy is included in the geometry (fixation equipment is excluded).
+  This Body ROI is the same as the normal 'External' for other patient groups.
+
+  Args:
+    pm (PyScriptObject): A RayStation PatientModel instance.
+    examination (PyScriptObject): A RayStation Examination instance.
+    ss (PyScriptObject): A RayStation StructureSet instance.
+  '''
   body = None
   try:
     body = pm.RegionsOfInterest[ROIS.body.name]
@@ -447,9 +376,15 @@ def create_stereotactic_body_geometry(pm, examination, ss):
   if ss.RoiGeometries[ROIS.body.name].IsRoiGeometryEditable():
     body.CreateExternalGeometry(Examination = examination, ThresholdLevel = None)
 
-
-# Creates an external ROI used for brain stereotactic treatments where fixation and mask is included in the ROI.
 def create_stereotactic_external_geometry(pm, examination, ss):
+  '''Creates an external ROI geometry used for brain stereotactic treatments,
+  where fixation and mask is included in the external geometry.
+
+  Args:
+    pm (PyScriptObject): A RayStation PatientModel instance.
+    examination (PyScriptObject): A RayStation Examination instance.
+    ss (PyScriptObject): A RayStation StructureSet instance.
+  '''
   external = None
   try:
     external = pm.RegionsOfInterest[ROIS.external.name]
@@ -460,53 +395,42 @@ def create_stereotactic_external_geometry(pm, examination, ss):
   if ss.RoiGeometries[ROIS.external.name].IsRoiGeometryEditable():
     external.CreateExternalGeometry(Examination = examination, ThresholdLevel = -980)
 
+def create_wall_roi(pm, examination, ss, roi_wall):
+  '''Creates a wall ROI as a derived ROI on the given examination.
 
-# Creates a wall ROI from a ROI object.
-def create_wall_roi(pm, examination, ss, roi):
-  pm.CreateRoi(Name=roi.name, Color=roi.color, Type=roi.type)
-  roi_geometry = SSF.rg(ss, roi.name)
+  Args:
+    pm (PyScriptObject): A RayStation PatientModel instance.
+    examination (PyScriptObject): A RayStation Examination instance.
+    ss (PyScriptObject): A RayStation StructureSet instance.
+    roi_wall (ROIWall): A ROIWall instance.
+  '''
+  pm.CreateRoi(Name=roi_wall.name, Color=roi_wall.color, Type=roi_wall.type)
+  roi_geometry = SSF.rg(ss, roi_wall.name)
   # Make sure that the source ROI exists:
-  if SSF.has_roi(ss, roi.source.name):
-    roi_geometry.OfRoi.SetWallExpression(SourceRoiName=roi.source.name, OutwardDistance=roi.outward_dist, InwardDistance=roi.inward_dist)
+  if SSF.has_roi(ss, roi_wall.source.name):
+    roi_geometry.OfRoi.SetWallExpression(SourceRoiName=roi_wall.source.name, OutwardDistance=roi_wall.outward_dist, InwardDistance=roi_wall.inward_dist)
     roi_geometry.OfRoi.UpdateDerivedGeometry(Examination=examination, Algorithm="Auto")
   else:
-    GUIF.handle_missing_roi_for_derived_rois(roi.name, [roi.source.name])
+    GUIF.handle_missing_roi_for_derived_rois(roi_wall.name, [roi_wall.source.name])
 
-
-# Deletes all ROIs from the patient model.
 def delete_all_rois(pm):
+  '''Deletes all ROIs from the patient model.
+
+  Args:
+    pm (PyScriptObject): A RayStation PatientModel instance.
+  '''
   rois = pm.RegionsOfInterest
   for i in reversed(range(len(rois))):
     rois[i].DeleteRoi()
 
-# Delete any ROIs in the patient model which matches the given list of ROIs.
-def delete_matching_rois(pm, rois):
-  delete_list = []
-  for pm_roi in pm.RegionsOfInterest:
-    for roi in rois:
-      if pm_roi.Name == roi.name:
-        delete_list.append(pm_roi.Name)
-  for roi_name in delete_list:
-    pm.RegionsOfInterest[roi_name].DeleteRoi()
-
-
-# Delete any ROIs which already exists, except those which are manually contoured.
-def delete_rois_except_manually_contoured(pm, ss):
-  delete_list = []
-  for pm_roi in pm.RegionsOfInterest:
-    if pm_roi.DerivedRoiExpression:
-      # Delete all derived ROIs:
-      delete_list.append(pm_roi.Name)
-    else:
-      # For manual ROIs, only empty ones are deleted:
-      if is_empty_by_name(ss, pm_roi.Name):
-        delete_list.append(pm_roi.Name)
-  for roi_name in delete_list:
-    pm.RegionsOfInterest[roi_name].DeleteRoi()
-
-
-# Deletes the ROI from the RayStation Patient Model (as long as it is derived or contoured and empty).
 def delete_derived_or_empty_contoured_roi(pm, roi):
+  '''Deletes the ROI from the RayStation patient model,
+  as long as it is either empty (in all structure sets) or derived.
+
+  Args:
+    pm (PyScriptObject): A RayStation PatientModel instance.
+    roi (ROI): A ROI instance.
+  '''
   # Iterate ROIs and find matching ROI:
   for pm_roi in pm.RegionsOfInterest:
     if pm_roi.Name == roi.name:
@@ -531,10 +455,80 @@ def delete_derived_or_empty_contoured_roi(pm, roi):
             pass
       break
 
+def delete_matching_rois(pm, rois):
+  '''Deletes any ROIs in the patient model which matches the given list of ROIs.
 
-# Exclude 'Other' & 'Undefined' ROIs from the export (as well as some other selected ROIs).
+  Args:
+    pm (PyScriptObject): A RayStation PatientModel instance.
+    rois (list[ROI]): A list of ROIs.
+  '''
+  delete_list = []
+  for pm_roi in pm.RegionsOfInterest:
+    for roi in rois:
+      if pm_roi.Name == roi.name:
+        delete_list.append(pm_roi.Name)
+  for roi_name in delete_list:
+    pm.RegionsOfInterest[roi_name].DeleteRoi()
+
+def delete_roi(pm, roi_name):
+  '''Deletes the given ROI from the patient model.
+
+  Args:
+    pm (PyScriptObject): A RayStation PatientModel instance.
+    roi_name (str): A ROI name.
+  '''
+  for roi in pm.RegionsOfInterest:
+    if roi.Name == roi_name:
+      roi.DeleteRoi()
+
+def delete_rois_except_manually_contoured(pm, ss):
+  '''Deletes existing ROIs, except those which are manually contoured in the
+  given structure set.
+
+  Args:
+    pm (PyScriptObject): A RayStation PatientModel instance.
+    ss (PyScriptObject): A RayStation StructureSet instance.
+  '''
+  delete_list = []
+  for pm_roi in pm.RegionsOfInterest:
+    if pm_roi.DerivedRoiExpression:
+      # Delete all derived ROIs:
+      delete_list.append(pm_roi.Name)
+    else:
+      # For manual ROIs, only empty ones are deleted:
+      if is_empty_by_name(ss, pm_roi.Name):
+        delete_list.append(pm_roi.Name)
+  for roi_name in delete_list:
+    pm.RegionsOfInterest[roi_name].DeleteRoi()
+
+def exclude_roi_from_export(pm, roi_name):
+  '''Excludes the given ROI from from export.
+
+  Args:
+    pm (PyScriptObject): A RayStation PatientModel instance.
+    roi_name (str): A ROI name.
+  '''
+  try:
+    roi = pm.RegionsOfInterest[roi_name]
+  except:
+    print(roi_name + " could not be excluded from export because this ROI does not exist in the patient model")
+  else:
+    if not roi.ExcludeFromExport:
+      # Note that ROIs with set material cannot be excluded from export.
+      if not roi.RoiMaterial:
+        pm.ToggleExcludeFromExport(ExcludeFromExport = True, RegionOfInterests=[roi_name], PointsOfInterests=[])
+
 def exclude_rois_from_export(pm):
-  whitelist = ['Clips_L', 'Clips_R', 'Mask_PTV', 'Mask_PTV1', 'Mask_PTV2', 'Mask_PTV3', 'Mask_PTV4', 'SurgicalBed_L', 'SurgicalBed_R', 'zSOM_Robustness_L', 'zSOM_Robustness_R']
+  '''Excludes "Other" & "Undefined" ROIs from export
+  (as well as some other selected ROIs).
+
+  Args:
+    pm (PyScriptObject): A RayStation PatientModel instance.
+  '''
+  whitelist = ['Clips_L', 'Clips_R',
+    'Mask_PTV', 'Mask_PTV1', 'Mask_PTV2', 'Mask_PTV3', 'Mask_PTV4',
+    'SurgicalBed_L', 'SurgicalBed_R', 'zSOM_Robustness_L', 'zSOM_Robustness_R'
+  ]
   organ_exclude = ['BowelBag_Draft', 'Brain-Brainstem', 'Brain-GTV', 'Brain-PTV', 'Lungs-IGTV']
   exclude_list = []
   for pm_roi in pm.RegionsOfInterest:
@@ -549,36 +543,51 @@ def exclude_rois_from_export(pm):
   if len(exclude_list) > 0:
     pm.ToggleExcludeFromExport(ExcludeFromExport = True, RegionOfInterests=exclude_list, PointsOfInterests=[])
 
-
-# Exclude the given ROI from from the export.
-def exclude_roi_from_export(pm, roi_name):
-  try:
-    roi = pm.RegionsOfInterest[roi_name]
-  except:
-    print(roi_name + " could not be deleted because this ROI does not exist in the patient model")
-  else:
-    if not roi.ExcludeFromExport:
-      # Note that ROIs with set material cannot be excluded from export.
-      if not roi.RoiMaterial:
-        pm.ToggleExcludeFromExport(ExcludeFromExport = True, RegionOfInterests=[roi_name], PointsOfInterests=[])
-
-
-# Delete the given ROI (specified by name) from the patient model.
-def delete_roi(pm, name):
-  for roi in pm.RegionsOfInterest:
-    if roi.Name == name:
-      roi.DeleteRoi()
-
-
-# Returns the structure set that corresponds to the given examination in this patient model.
 def get_structure_set(pm, examination):
+  '''Gives the structure set that corresponds to the given examination in
+  this patient model.
+
+  Args:
+    pm (PyScriptObject): A RayStation PatientModel instance.
+    examination (PyScriptObject): A RayStation Examination instance.
+
+  Returns:
+    PyScriptObject: The StructureSet instance associated with the given Examination.
+  '''
   ss = pm.StructureSets[examination.Name]
   if ss:
     return ss
 
+def has_any_approved_structure_set(pm):
+  '''Checks if the patient model has any approved structure set.
 
-# Returns a boolean indicating whether the given structure set contains a CTV with contours defined.
+  Args:
+    pm (PyScriptObject): A RayStation PatientModel instance.
+
+  Returns:
+    bool: True if any structure set (or sub structure set) is approved,
+      (and False if not).
+  '''
+  match = False
+  for ss in pm.StructureSets:
+    for sub_ss in ss.SubStructureSets:
+      if sub_ss.Review:
+        if sub_ss.Review.ApprovalStatus == 'Approved':
+          match = True
+  return match
+
 def has_defined_ctv_or_ptv(pm, examination):
+  '''Checks if the structure set associated with the given examination
+  contains any CTV or PTV with contours.
+
+  Args:
+    pm (PyScriptObject): A RayStation PatientModel instance.
+    examination (PyScriptObject): A RayStation Examination instance.
+
+  Returns:
+    bool: True if a CTV or PTV with contours exists in the examination's structure set
+      (and False if not).
+  '''
   match = False
   structure_set = get_structure_set(pm, examination)
   for rg in structure_set.RoiGeometries:
@@ -588,18 +597,34 @@ def has_defined_ctv_or_ptv(pm, examination):
       match = True
   return match
 
-
-# Returns true if a ROI with the given name exists in this patient model.
 def has_roi(pm, roi_name):
+  '''Checks if the given ROI name exists in this patient model.
+
+  Args:
+    pm (PyScriptObject): A RayStation PatientModel instance.
+    roi_name (str): A ROI name.
+
+  Returns:
+    bool: True if a ROI with the given name exits in this patient model
+      (and False if not).
+  '''
   match = False
   for roi in pm.RegionsOfInterest:
     if roi.Name == roi_name:
       match = True
   return match
 
-
-# Returns true if any ROI have a contour in any stucture set in this patient model.
 def has_roi_with_contours(pm):
+  '''Checks if the patient model has any ROIs with a contour
+  (meaning any of its structure sets has any ROI geometry with a contour).
+
+  Args:
+    pm (PyScriptObject): A RayStation PatientModel instance.
+
+  Returns:
+    bool: True if a ROI with a contour exits in this patient model
+      (and False if not).
+  '''
   match = False
   for ss in pm.StructureSets:
     if SSF.has_roi_with_contours(ss):
@@ -607,19 +632,17 @@ def has_roi_with_contours(pm):
       break
   return match
 
-
-# Checks if the given ROI has a contour or not (returns True/False).
-def is_empty_by_name(ss, roi_name):
-  for rg in ss.RoiGeometries:
-    if rg.OfRoi.Name == roi_name:
-      if not rg.HasContours():
-        return True
-      else:
-        return False
-
-
-# Checks if the given ROI has a contour or not (returns True/False).
 def is_empty(ss, roi):
+  '''Checks if the given ROI is empty (does not have a ROIGeometry with a
+  contour in this structure set).
+
+  Args:
+    ss (PyScriptObject): A RayStation StructureSet instance.
+    roi (ROI): A ROI instance.
+
+  Returns:
+    bool: True if the ROIGeometry has no contours, and False if it has contours.
+  '''
   for rg in ss.RoiGeometries:
     if rg.OfRoi.Name == roi.name:
       if not rg.HasContours():
@@ -627,11 +650,32 @@ def is_empty(ss, roi):
       else:
         return False
 
+def is_empty_by_name(ss, roi_name):
+  '''Checks if the given ROI is empty (does not have a ROIGeometry with a
+  contour in this structure set).
 
-# Changes OrganType to "Other" for all ROIs in the given patient model which are of type "Undefined" or "Marker".
-def set_all_undefined_to_organ_type_other(pm):
+  Args:
+    ss (PyScriptObject): A RayStation StructureSet instance.
+    roi_name (str): A ROI name.
+
+  Returns:
+    bool: True if the ROIGeometry has no contours, and False if it has contours.
+  '''
+  for rg in ss.RoiGeometries:
+    if rg.OfRoi.Name == roi_name:
+      if not rg.HasContours():
+        return True
+      else:
+        return False
+
+def set_all_undefined_rois_to_organ_type_other(pm):
+  '''Changes OrganType to "Other" for all ROIs in the given patient model which are of type "Undefined" or "Marker".
+
+  Args:
+    pm (PyScriptObject): A RayStation PatientModel instance.
+  '''
   for roi in pm.RegionsOfInterest:
-    if roi.Type in ['Undefined','Marker']:
+    if roi.Type in ['Undefined', 'Marker']:
       try:
         roi.OrganData.OrganType = 'Other'
       except Exception as e:
@@ -641,26 +685,34 @@ def set_all_undefined_to_organ_type_other(pm):
         else:
           raise e
 
+def translate_couch(pm, ss, examination, external_name, couch_thickness = 5.55):
+  '''Translates the couch to be positioned close to the patient in the
+  anterior-posterior direction and centers it in the left-right direction.
 
-# Translates the couch to be positioned close to the patient in the anterior-posterior direction
-# and centers it in the left-right direction.
-def translate_couch(pm, ss, examination, external, couch_thickness = 5.55):
+  Args:
+    pm (PyScriptObject): A RayStation PatientModel instance.
+    ss (PyScriptObject): A RayStation StructureSet instance.
+    examination (PyScriptObject): A RayStation Examination instance.
+    external_name (str): The name of the external ROI.
+    couch_thickness (float): The thickness of the couch in the AP direction (in cm).
+      Defaults to 5.55.
+  '''
   # Only attempt manipulation if there is actually a ROI geometry:
   if ss.RoiGeometries[ROIS.couch.name].PrimaryShape:
     # Proceed only if the ROI geometry is actually editable:
     if ss.RoiGeometries[ROIS.couch.name].IsRoiGeometryEditable():
-      ext_box = ss.RoiGeometries[external].GetBoundingBox()
-      ext_center = SSF.roi_center_x(ss, external)
+      ext_box = ss.RoiGeometries[external_name].GetBoundingBox()
+      ext_center = SSF.roi_center_x(ss, external_name)
       if abs(ext_center) > 5:
         ext_center = 0
       couch_center_x = SSF.roi_center_x(ss, ROIS.couch.name)
       couch_box = ss.RoiGeometries[ROIS.couch.name].GetBoundingBox()
-      y_translation = -(abs(couch_box[1].y - ext_box[1].y)-couch_thickness)
+      y_translation = -(abs(couch_box[1].y - ext_box[1].y) - couch_thickness)
       x_translation = ext_center - couch_center_x
       transMat = {
         'M11':1.0,'M12':0.0,'M13':0.0,'M14':x_translation,
         'M21':0.0,'M22':1.0,'M23':0.0,'M24':y_translation,
         'M31':0.0,'M32':0.0,'M33':1.0,'M34':0.0,
         'M41':0.0,'M42':0.0,'M43':0.0,'M44':1.0
-        }
+      }
       pm.RegionsOfInterest[ROIS.couch.name].TransformROI3D(Examination=examination, TransformationMatrix=transMat)
