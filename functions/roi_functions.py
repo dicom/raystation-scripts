@@ -1,15 +1,25 @@
-# encoding: utf8
+'''This file contains a collection of convenience functions for RayStation
+ROI related tasks.
+'''
 
 # Import system libraries:
-
 import math
-# Import local files:
 
-# Contains a collection of ROI functions.
 
-# Determines if two roi geometries are closer to each other than the given threshold (in cm).
-# This is calculated by determining the center and radius of the geometries by approximating them as perfect spheres.
 def roi_vicinity_approximate(roi_geometry1, roi_geometry2, threshold):
+  '''Determines if two ROI geometries are closer to each other than the given
+  threshold (in cm). This is calculated by determining the center and radius
+  of the geometries by approximating them as perfect spheres.
+
+  Args:
+    roi_geometry1 (PyScriptObject): A RayStation RoiGeometry instance.
+    roi_geometry2 (PyScriptObject): A RayStation RoiGeometry instance.
+    threshold (float): A length (in cm).
+
+  Returns:
+    bool: True if the two ROI geometries are close to each other.
+      False if not.
+  '''
   result = False
   if roi_geometry1.HasContours() and roi_geometry2.HasContours():
     center1 = roi_geometry1.GetCenterOfRoi()
@@ -24,9 +34,13 @@ def roi_vicinity_approximate(roi_geometry1, roi_geometry2, threshold):
       result = True
   return result
 
-
-# Changes OrganType of the given ROI.
 def set_organ_type(roi, value):
+  '''Sets the OrganType for the given ROI.
+
+  Args:
+    roi (PyScriptObject): A RayStation RegionOfInterest instance.
+    value (str): The OrganType to be set.
+  '''
   try:
     # Change OrganType:
     roi.OrganData.OrganType = value

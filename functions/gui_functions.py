@@ -7,9 +7,6 @@ import clr, sys
 from tkinter import *
 from tkinter import messagebox
 
-# Import RayStation packages:
-from connect import *
-
 # Import local files:
 import beam_set_functions as BSF
 import def_choices as DC

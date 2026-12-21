@@ -1,28 +1,39 @@
-# encoding: utf8
-
-# encoding: utf8
-#!/usr/bin/python
+'''This file contains a collection of convenience functions for RayStation TreatmentPlan instances.'''
 
 # Import system libraries:
-from connect import *
 import clr, sys
-from System.Windows import *
 
 # Import local files:
 import clinical_goals
-import objectives
-import beams as BEAMS
 import beam_set_functions as BSF
+import beams as BEAMS
 import case_functions as CF
 import gui_functions as GUIF
+import objectives
 import prescription as PRES
 import structure_set_functions as SSF
 
-# Contains a collection of plan functions.
 
+def create_additional_palliative_beamsets_prescriptions_and_beams(plan, examination, ss, region_codes, prescription, external_name, energy_name, nr_existing_beams=1, isocenter=False):
+  '''Creates additional palliative beam sets (for multiple target treatments).
 
-# Creates additional palliative beamsets (if multiple targets exists).
-def create_additional_palliative_beamsets_prescriptions_and_beams(plan, examination, ss, region_codes, prescription, external, energy_name, nr_existing_beams=1, isocenter=False):
+  Args:
+    plan (PyScriptObject): A RayStation TreatmentPlan instance.
+    examination (PyScriptObject): A RayStation Examination instance.
+    ss (PyScriptObject): A RayStation StructureSet instance.
+    region_codes (list[int]): The region codes for these additional beam sets.
+    prescription (Prescription): A Prescription to be used for the additional beam sets.
+    external_name (str): The name of the external ROI.
+    energy_name (str): The name of the energy quality to be used.
+    nr_existing_beams (int): The number of existing beams (in existing beam sets).
+      Defaults to 1.
+    isocenter (PyScriptObject): A RayStation Point instance (optional).
+      Defaults to False.
+
+  Returns:
+    list[PyScriptObject], list[Prescription]: A list of RayStation BeamSet
+      instances and a list of Prescription instances.
+  '''
   nr_targets = SSF.determine_nr_of_indexed_ptvs(ss)
   common_isocenter = False
   if isocenter:
@@ -39,7 +50,7 @@ def create_additional_palliative_beamsets_prescriptions_and_beams(plan, examinat
       # Determine the point which will be our isocenter:
       if not isocenter:
         if SSF.has_named_roi_with_contours(ss, 'PTV' + str(i+1)):
-          isocenter = SSF.determine_isocenter(examination, ss, region_code, 'PTV' + str(i+1), external)
+          isocenter = SSF.determine_isocenter(examination, ss, region_code, 'PTV' + str(i+1), external_name)
           energy_name = SSF.determine_energy_single_target(ss, 'PTV'+str(i+1))
         else:
           GUIF.handle_missing_ptv()
@@ -64,9 +75,24 @@ def create_additional_palliative_beamsets_prescriptions_and_beams(plan, examinat
       i += 1
   return beam_sets, prescriptions
 
+def create_additional_stereotactic_beamsets_prescriptions_and_beams(plan, examination, ss, additional_region_codes, prescription, external_name, energy_name, nr_existing_beams=1):
+  '''Creates additional stereotactic beam sets (for multiple target treatments).
 
-# Creates additional stereotactic beamsets (if multiple targets exists).
-def create_additional_stereotactic_beamsets_prescriptions_and_beams(plan, examination, ss, additional_region_codes, prescription, external, energy_name, nr_existing_beams=1):
+  Args:
+    plan (PyScriptObject): A RayStation TreatmentPlan instance.
+    examination (PyScriptObject): A RayStation Examination instance.
+    ss (PyScriptObject): A RayStation StructureSet instance.
+    additional_region_codes (list[int]): The region codes for these additional beam sets.
+    prescription (Prescription): A Prescription to be used for the additional beam sets.
+    external_name (str): The name of the external ROI.
+    energy_name (str): The name of the energy quality to be used.
+    nr_existing_beams (int): The number of existing beams (in existing beam sets).
+      Defaults to 1.
+
+  Returns:
+    list[PyScriptObject], list[Prescription]: A list of RayStation BeamSet
+      instances and a list of Prescription instances.
+  '''
   nr_targets = SSF.determine_nr_of_indexed_ptvs(ss)
   i = 1
   beam_sets = []
@@ -91,30 +117,55 @@ def create_additional_stereotactic_beamsets_prescriptions_and_beams(plan, examin
       prescriptions.append(p)
       BSF.add_prescription(beam_set, p)
       # Determine the point which will be our isocenter:
-      isocenter = SSF.determine_isocenter(examination, ss, region_code, p.target, external)
+      isocenter = SSF.determine_isocenter(examination, ss, region_code, p.target, external_name)
       # Setup beams or arcs
       nr_beams = BEAMS.setup_beams(ss, examination, beam_set, isocenter, p, 'VMAT', energy_name, iso_index=str(i+1), beam_index=nr_existing_beams+1)
       nr_existing_beams += nr_beams
       i += 1
   return beam_sets, prescriptions
 
-
-# Creates a beam set (the first beam set, if multiple beam sets are to me made).
 def create_beam_set(plan, name, examination, treatment_technique, nr_fractions, modality='Photons', patient_position="HeadFirstSupine"):
-    beam_set = plan.AddNewBeamSet(
-      Name=name,
-      ExaminationName=examination.Name,
-      MachineName="ALVersa",
-      Modality=modality,
-      TreatmentTechnique=treatment_technique,
-      PatientPosition=CF.determine_patient_position(examination),
-      NumberOfFractions=nr_fractions
-    )
-    return beam_set
+  '''Creates a beam set.
 
+  Note that if multiple beam sets are to me made, this function is used to
+  create the first beam set.
 
-# Determines the first available beam number for this plan (which is the highest existing beam number + 1).
+  Args:
+    plan (PyScriptObject): A RayStation TreatmentPlan instance.
+    name (str): The name of the beam set.
+    examination (PyScriptObject): A RayStation Examination instance.
+    treatment_technique (str): The treatment technique to be used (e.g. "Conformal").
+      Defaults to "VMAT".
+    nr_fractions (int): The number of fractions.
+    modality (str): The modality of the treatment (e.g. "Electrons").
+      Defaults to "Photons".
+    patient_position (str): The patient position.
+      Defaults to "HeadFirstSupine".
+
+  Returns:
+    PyScriptObject: The RayStation BeamSet instance.
+  '''
+  beam_set = plan.AddNewBeamSet(
+    Name=name,
+    ExaminationName=examination.Name,
+    MachineName="ALVersa",
+    Modality=modality,
+    TreatmentTechnique=treatment_technique,
+    PatientPosition=CF.determine_patient_position(examination),
+    NumberOfFractions=nr_fractions
+  )
+  return beam_set
+
 def first_available_beam_number(plan):
+  '''Determines the first available beam number for the given treatment plan
+  (which is the highest existing beam number + 1).
+
+  Args:
+    plan (PyScriptObject): A RayStation TreatmentPlan instance.
+
+  Returns:
+    int: The first available beam number (1-n).
+  '''
   highest_number = 0
   for bs in plan.BeamSets:
     for b in bs.Beams:

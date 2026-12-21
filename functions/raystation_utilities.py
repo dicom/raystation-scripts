@@ -1,12 +1,78 @@
-# encoding: utf8
+'''A collection of convenience functions for dealing with the RayStation scripting interface.'''
 
-# A collection of convenience methods for dealing with the RayStation scripting interface.
-#
-# Verified for RayStation 10B.
-from tkinter import messagebox
 
-# Gets the optimization BeamSettings that corresponds to the given beam, beam set and plan:
+def accumulated_label_dose(plan, beam_set, label):
+  '''Gives the accumulated "typed" (i.e. from beam set label) dose of a
+  beam_set (i.e. different from the directly typed dose for beam sets which
+  use background dose). This function works recursively in cases of
+  background beam set.
+
+  Args:
+    plan (PyScriptObject): A RayStation TreatmentPlan instance.
+    beam_set (PyScriptObject): A RayStation BeamSet instance.
+    label (BeamSetLabel): A BeamSetLabel instance.
+
+  Returns:
+    float: The background prescription dose.
+  '''
+  dose = 0
+  if label.valid:
+    # Get the "plan optimization" corresponding to this beam set (in order to see if background dose has been used):
+    beam_set_opt = plan_optimization(plan, beam_set)
+    dose = label.dose
+    bg_beam_set = background_beam_set(plan, beam_set)
+    if bg_beam_set:
+      dose += accumulated_label_dose(plan, bg_beam_set, label)
+  return dose
+
+def background_beam_set(plan, beam_set):
+  '''Gives the beam set (if any) which the given beam set depends on
+  (with background dose).
+
+  Args:
+    plan (PyScriptObject): A RayStation TreatmentPlan instance.
+    beam_set (PyScriptObject): A RayStation BeamSet instance.
+
+  Returns:
+    PyScriptObject: The background beam set.
+  '''
+  bg_beam_set = None
+  beam_set_opt = plan_optimization(plan, beam_set)
+  if beam_set_opt.PreTreatment:
+    ref_beam_set = beam_set_opt.PreTreatment.AutoScaleManagers[0].ForRadiationSet
+    if ref_beam_set.Number != beam_set_opt.OptimizedBeamSets[0].Number:
+      bg_beam_set = ref_beam_set
+  return bg_beam_set
+
+def background_prescription_dose(plan, beam_set):
+  '''Gives the prescription dose (if any) that is contributed from beam sets
+  that this beam set is depending on (through the background dose selection).
+  E.g. for a 0-46 beam set, depending on a 46-50 beam set, this will return 4.
+
+  Args:
+    plan (PyScriptObject): A RayStation TreatmentPlan instance.
+    beam_set (PyScriptObject): A RayStation BeamSet instance.
+
+  Returns:
+    float: The background prescription dose.
+  '''
+  dose = 0
+  bg_bs = background_beam_set(plan, beam_set)
+  if bg_bs and bg_bs.Prescription.PrimaryPrescriptionDoseReference:
+    dose = prescription_dose(bg_bs) + background_prescription_dose(plan, bg_bs)
+  return dose
+
 def beam_settings(plan, beam_set, beam):
+  '''Gives the optimization BeamSettings that corresponds to the given beam, beam set and plan.
+
+  Args:
+    plan (PyScriptObject): A RayStation TreatmentPlan instance.
+    beam_set (PyScriptObject): A RayStation BeamSet instance.
+    beam (PyScriptObject): A RayStation Beam instance.
+
+  Returns:
+    PyScriptObject: A list of the choices made.
+  '''
   po = plan_optimization(plan, beam_set)
   if po:
      for setup_setting in po.OptimizationParameters.TreatmentSetupSettings:
@@ -14,10 +80,36 @@ def beam_settings(plan, beam_set, beam):
         if beam_setting.ForBeam.Number == beam.Number:
           return beam_setting
 
-# Checks whether a given segment has any MLC positions
-# that violate the corner boundaries on an Elekta linac.
-# Returns True if violation exists, False if not.
+def body_roi_name(ss):
+  '''Gives the name of the ROI geometry which corresponds anatomically to body. For
+  stereotactic treatment this is usually "Body", while otherwise it is "External".
+
+  Args:
+    ss (PyScriptObject): A RayStation StructureSet instance.
+
+  Returns:
+    str: The name of the anatomical body ROI
+      (or None if no exterbal contour exists).
+  '''
+  if has_roi_with_shape(ss, 'Body'):
+    return 'Body'
+  elif has_roi_with_shape(ss, 'External'):
+    return 'External'
+  else:
+    return None
+
 def check_mlc_corners(segment):
+  '''Checks whether a given segment has any leaf positions which violate the
+  corner boundaries on an Elekta Agility MLC.
+  Returns True if violation exists, False if not.
+
+  Args:
+    segment (PyScriptObject): A RayStation Segment instance.
+
+  Returns:
+    bool: True if a violation is present
+      (and False if not).
+  '''
   violated = False
   if len(segment.LeafPositions) != 2:
     raise "Unexpected number of leaf positions for segment. Expected 2, got" + str(segment.LeafPositions.Length)
@@ -51,16 +143,109 @@ def check_mlc_corners(segment):
         violated = True
   return violated
 
-# Checks whether two points (e.g. isocenter point) are equal or not.
-# The coordinates are checked with a precision of 2 decimals.
+def differential_prescription_dose(plan, beam_set):
+  '''Gives the differential prescription dose, in Gy.
+
+  Note that for beam sets with background dose, this function will return the
+  prescription dose used in practice for the plan optimization. E.g. for a
+  0-46 plan (depending on a 46-50 plan), it will give 46 Gy, instead of 50 Gy
+  as the prescription_dose() function would.
+
+  For non-background dose beam sets, the result is equal to the
+  prescription_dose() function.
+
+  Args:
+    plan (PyScriptObject): A RayStation TreatmentPlan instance.
+    beam_set (PyScriptObject): A RayStation BeamSet instance.
+
+  Returns:
+    float: The differential prescription dose.
+  '''
+  return prescription_dose(beam_set) - background_prescription_dose(plan, beam_set)
+
 def equal_points(p1, p2):
+  '''Checks whether two points (e.g. isocenter points) are equal or not.
+
+  Note that the coordinates are checked with a precision of 2 decimals.
+
+  Args:
+    p1 (PyScriptObject): A RayStation Point instance.
+    p2 (PyScriptObject): A RayStation Point instance.
+
+  Returns:
+    bool: True if point coordinates are equal. False if not.
+  '''
   if round(p1.x, 2) == round(p2.x, 2) and round(p1.y, 2) == round(p2.y, 2) and round(p1.z, 2) == round(p2.z, 2):
     return True
   else:
     return False
 
-# Gets the PlanOptimization that corresponds to the given beam set (and plan):
+def f(str_or_none):
+  '''Gives the length of a PyScriptObjectCollection.
+
+  Args:
+    str_or_none (str, NoneType): A string, or none.
+
+  Returns:
+    str: The original string, or an empty string.
+  '''
+  if str:
+    return str
+  else:
+    return ''
+
+def fraction_dose(beam_set):
+  '''Gives the fraction dose, in Gy.
+
+  Args:
+    beam_set (PyScriptObject): A RayStation BeamSet instance.
+
+  Returns:
+    float: The fraction dose.
+  '''
+  if beam_set.Prescription.PrimaryPrescriptionDoseReference:
+    return (beam_set.Prescription.PrimaryPrescriptionDoseReference.DoseValue / 100.0) / beam_set.FractionationPattern.NumberOfFractions
+  else:
+    return 0
+
+def gy(dose):
+  '''Gives the dose in Gy.
+
+  Args:
+    dose (float): A dose in cGy.
+
+  Returns:
+    float: The dose in Gy.
+  '''
+  return dose / 100
+
+def has_roi_with_shape(ss, name):
+  '''Checks if the structure set contains a ROI with a defined volume matching the given name.
+
+  Args:
+    ss (PyScriptObject): A RayStation StructureSet instance.
+    name (str): A ROI name.
+
+  Returns:
+    bool: True if a ROI with shape matching the given name exists in the structure set.
+      False if not.
+  '''
+  match = False
+  for roi in ss.RoiGeometries:
+    if roi.OfRoi.Name == name and roi.PrimaryShape:
+      match = True
+  return match
+
 def plan_optimization(plan, beam_set):
+  '''Gives the PlanOptimization which corresponds to the given Plan and BeamSet.
+
+  Args:
+    plan (PyScriptObject): A RayStation TreatmentPlan instance.
+    beam_set (PyScriptObject): A RayStation BeamSet instance.
+
+  Returns:
+    PyScriptObject: The matching RayStation PlanOptimization instance.
+  '''
   for plan_opt in plan.PlanOptimizations:
     for opt_beam_set in plan_opt.OptimizedBeamSets:
       if opt_beam_set.Number == beam_set.Number:
@@ -77,11 +262,30 @@ def practical_angle_delta(first, second):
     a2 = 360 + a2
   return abs(a1 - a2)
 
-# Gives the proper angle (e.g. collimator or gantry) in the way presented by the TPS.
-# I.e, for a value of 0-360, the paramater is returned unchanged.
-# For values above 360, 360 is subtracted recursively until the value is below 360.
-# For values below 0, 360 is added recursively until the value is above 0.
+def prescription_dose(beam_set):
+  '''Gives the prescription dose, in Gy.
+
+  Args:
+    beam_set (PyScriptObject): A RayStation BeamSet instance.
+
+  Returns:
+    float: The primary prescription dose.
+  '''
+  if beam_set.Prescription.PrimaryPrescriptionDoseReference:
+    return beam_set.Prescription.PrimaryPrescriptionDoseReference.DoseValue / 100.0
+
 def proper_angle(value):
+  '''Gives the proper angle (e.g. collimator or gantry) in the way presented by the TPS.
+  I.e, for a value of 0-360, the paramater is returned unchanged.
+  For values above 360, 360 is subtracted recursively until the value is below 360.
+  For values below 0, 360 is added recursively until the value is above 0.
+
+  Args:
+    value (float): An angle.
+
+  Returns:
+    float: An angle in the interval 0-360.
+  '''
   if value > 360:
     return proper_angle(value - 360)
   elif value < 0:
@@ -89,136 +293,117 @@ def proper_angle(value):
   else:
     return value
 
-# Gives the length of a ScriptObjecctCollection.
-# (this object doesn't respond to the len() method usually called on lists)
-def soc_length(collection):
-  nr = 0
-  for items in collection:
-    nr += 1
-  return nr
-# Formats a string for output.
-def f(str):
-  if str:
-    return str
-  else:
-    return ''
+def roi_center_x(ss, roi_name):
+  '''Finds the center coordinate in the x direction.
 
-# Gets the strucutre set POI geometry that corresponds to the given Point of Interest (in a given beam set):
-# This assumes there is a FractionDose structure.
-def ss_poi_geometry(bs, poi):
-  for p in bs.FractionDose.OnDensity.OutlineSource.PoiGeometries:
-    if p.OfPoi == poi:
-      return p
+  Args:
+    ss (PyScriptObject): A RayStation StructureSet instance.
+    roi_name (str): The name of the ROI.
 
-# Gets the strucutre set ROI geometry that corresponds to the given Region of Interest (in a given beam set):
-def ss_roi_geometry(bs, roi):
-  if bs.FractionDose.OnDensity: # (For e.g. imported plans, OnDensity may be missing)
-    for r in bs.FractionDose.OnDensity.OutlineGeometry:
-      if r.OfRoi.Name == roi:
-        return r
+  Returns:
+    float: A coordinate representing the center of the ROI in the x direction.
+  '''
+  roi_box = ss.RoiGeometries[roi_name].GetBoundingBox()
+  roi_x_middle = (roi_box[1].x-roi_box[0].x)/2
+  roi_x = roi_box[0].x + roi_x_middle
+  return roi_x
 
-# Gets the accumulated "typed" (i.e. from beam set label) dose of a beam_set
-# (i.e. different from the directly typed dose for beam sets which use background dose)
-# This function works recursively.
-def accumulated_label_dose(plan, beam_set, label):
-  dose = 0
-  if label.valid:
-    # Get the "plan optimization" corresponding to this beam set (in order to see if background dose has been used):
-    beam_set_opt = plan_optimization(plan, beam_set)
-    dose = label.dose
-    bg_beam_set = background_beam_set(plan, beam_set)
-    if bg_beam_set:
-      dose += accumulated_label_dose(plan, bg_beam_set, label)
-  return dose
+def roi_center_y(ss, roi_name):
+  '''Finds the center coordinate in the y direction.
 
-# Returns the beam set (if any) which the given beam set depends on (with background dose).
-def background_beam_set(plan, beam_set):
-  bg_beam_set = None
-  beam_set_opt = plan_optimization(plan, beam_set)
-  if beam_set_opt.PreTreatment:
-    ref_beam_set = beam_set_opt.PreTreatment.AutoScaleManagers[0].ForRadiationSet
-    if ref_beam_set.Number != beam_set_opt.OptimizedBeamSets[0].Number:
-      bg_beam_set = ref_beam_set
-  return bg_beam_set
+  Args:
+    ss (PyScriptObject): A RayStation StructureSet instance.
+    roi_name (str): The name of the ROI.
 
-# Gives the prescription dose, in Gy:
-def prescription_dose(beam_set):
-  if beam_set.Prescription.PrimaryPrescriptionDoseReference:
-    return beam_set.Prescription.PrimaryPrescriptionDoseReference.DoseValue / 100.0
+  Returns:
+    float: A coordinate representing the center of the ROI in the x direction.
+  '''
+  roi_box = ss.RoiGeometries[roi_name].GetBoundingBox()
+  roi_y_middle = (roi_box[1].y-roi_box[0].y)/2
+  roi_y = roi_box[0].y + roi_y_middle
+  return roi_y
 
-# Gives the differential prescription dose, in Gy:
-# For beam sets with background dose, this function will return the prescription dose used in
-# practice for the plan optimization. E.g. for a 0-46 plan (depending on a 46-50 plan), it will give
-# 46 Gy, instead of 50 Gy as the prescription_dose() function would.
-# For non-background dose beam sets, the result is equal to the prescription_dose() function.
-def differential_prescription_dose(plan, beam_set):
-  return prescription_dose(beam_set) - background_prescription_dose(plan, beam_set)
+def roi_name(ss, name):
+  '''Returns true if a ROI geometry with the given name exists in the structure set.
 
-# Gives the prescription dose (if any) that is contributed from beam sets that this
-# beam set is depending on (through the background dose selection).
-# E.g. for a 0-46 beam set, depending on a 46-50 beam set, this will return 4.
-def background_prescription_dose(plan, beam_set):
-  dose = 0
-  bg_bs = background_beam_set(plan, beam_set)
-  if bg_bs and bg_bs.Prescription.PrimaryPrescriptionDoseReference:
-    dose = prescription_dose(bg_bs) + background_prescription_dose(plan, bg_bs)
-  return dose
+  Args:
+    ss (PyScriptObject): A RayStation StructureSet instance.
+    name (str): The name of the ROI.
 
-# Gives the fraction dose, in Gy:
-def fraction_dose(beam_set):
-  if beam_set.Prescription.PrimaryPrescriptionDoseReference:
-    return (beam_set.Prescription.PrimaryPrescriptionDoseReference.DoseValue / 100.0) / beam_set.FractionationPattern.NumberOfFractions
-  else:
-    return 0
+  Returns:
+    bool: True if a matching ROI geometry exists, and False if not.
+  '''
+  match = False
+  for roi in ss.RoiGeometries:
+    if roi.OfRoi.Name == name and roi.PrimaryShape:
+      match = True
+  return match
 
-# Gives the dose in Gy:
-def gy(dose):
-  return dose / 100
-
-# Returns true if a volume of the given type exists in the structure set
 def roi_type(ss, type):
+  '''Returns true if a ROI geometry with the given type exists in the structure set.
+
+  Args:
+    ss (PyScriptObject): A RayStation StructureSet instance.
+    name (str): The name of the ROI.
+
+  Returns:
+    bool: True if a matching ROI geometry exists, and False if not.
+  '''
   match = False
   for roi in ss.RoiGeometries:
     if roi.OfRoi.Type == type and roi.PrimaryShape:
       match = True
   return match
 
-# Returns true if a volume of the given name exists in the structure set
-def roi_name(ss, name):
-  match = False
-  for roi in ss.RoiGeometries:
-    if roi.OfRoi.Name == name and roi.PrimaryShape:
-      match = True
-  return match
+def soc_length(collection):
+  '''Gives the length of a PyScriptObjectCollection.
 
-# Finds the center point  in the x direction
-def roi_center_x(ss, roi):
-  roi_box = ss.RoiGeometries[roi].GetBoundingBox()
-  roi_x_middle = (roi_box[1].x-roi_box[0].x)/2
-  roi_x = roi_box[0].x + roi_x_middle
-  return roi_x
+  FIXME: In earlier versions it may have been the case that this script collection
+  didnt respond to the len() method, but it seems to work now, so this
+  function may not be needed anymore.
 
-# Finds the center point  in the y direction
-def roi_center_y(ss, roi):
-  roi_box = ss.RoiGeometries[roi].GetBoundingBox()
-  roi_y_middle = (roi_box[1].y-roi_box[0].y)/2
-  roi_y = roi_box[0].y + roi_y_middle
-  return roi_y
+  Args:
+    collection (PyScriptObjectCollection): A RayStation StructureSet instance.
 
-# Returns true if the structure set contains a ROI with a defined volume matching the given name.
-def has_roi_with_shape(ss, name):
-  match = False
-  for roi in ss.RoiGeometries:
-    if roi.OfRoi.Name == name and roi.PrimaryShape:
-      match = True
-  return match
+  Returns:
+    int: The length of the collection.
+  '''
+  nr = 0
+  for items in collection:
+    nr += 1
+  return nr
 
-# Returns the name of the appropriately defined body ROI (having contours),
-# which in the case of stereotactic treatment is "Body", and otherwise it is "External".
-def body_roi_name(ss):
-  if has_roi_with_shape(ss, 'Body'):
-    return 'Body'
-  elif has_roi_with_shape(ss, 'External'):
-    return 'External'
-  else:
-    return None
+def ss_poi_geometry(beam_set, poi):
+  '''Gets the strucutre set PoiGeometry which corresponds to the given
+  PointOfInterest (in a given beam set).
+
+  Note that this assumes the presence of a FractionDose instance.
+
+  Args:
+    beam_set (PyScriptObject): A RayStation BeamSet instance.
+    poi (PyScriptObject): A RayStation PointOfInterest instance.
+
+  Returns:
+    PyScriptObject: The corresponding PoiGeometry.
+  '''
+  for p in beam_set.FractionDose.OnDensity.OutlineSource.PoiGeometries:
+    if p.OfPoi == poi:
+      return p
+
+def ss_roi_geometry(beam_set, roi):
+  '''Gets the strucutre set RoiGeometry which corresponds to the given
+  RegionOfInterest (in a given beam set).
+
+  Note that this assumes the presence of a FractionDose instance.
+
+  Args:
+    beam_set (PyScriptObject): A RayStation BeamSet instance.
+    roi (PyScriptObject): A RayStation PointOfInterest instance.
+
+  Returns:
+    PyScriptObject: The corresponding RoiGeometry.
+  '''
+  if beam_set.FractionDose.OnDensity: # (For e.g. imported plans, OnDensity may be missing)
+    for r in beam_set.FractionDose.OnDensity.OutlineGeometry:
+      if r.OfRoi.Name == roi:
+        return r
