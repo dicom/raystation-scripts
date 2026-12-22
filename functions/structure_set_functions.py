@@ -1,13 +1,11 @@
-# encoding: utf8
-
-from __future__ import division
-import math
+'''This file contains a collection of convenience functions for RayStation
+StructureSet related tasks.
+'''
 
 # Import system libraries:
-import clr, sys
-from connect import *
-import clr, sys
-from tkinter import messagebox
+from __future__ import division
+import math
+import sys
 
 # Import local files:
 import gui_functions as GUIF
@@ -20,23 +18,17 @@ import def_brain as DEF_BRAIN
 import region_codes as RC
 
 
-# Checks if a given roi is approved in this structure set.
-def is_approved_roi_structure(ss, roi_name):
-  match = False
-  for sub_ss in ss.SubStructureSets:
-    if sub_ss.Review:
-      if sub_ss.Review.ApprovalStatus == 'Approved':
-        try:
-          if roi_name in sub_ss.RoiStructures:
-            match = True
-        except:
-          pass
-  return match
-
-
-# Returns the name of the appropriately defined body ROI (having contours),
-# which in the case of stereotactic treatment is "Body", and otherwise it is "External".
 def body_roi_name(ss):
+  '''Gives the name of the appropriately defined body ROI (having contours),
+  which in the case of stereotactic treatment may be "Body", while otherwise
+  it is usually "External".
+
+  Args:
+    ss (PyScriptObject): A RayStation StructureSet instance.
+
+  Returns:
+    str, NoneType: The name of the body/external ROI, or None.
+  '''
   if has_roi_with_shape(ss, ROIS.body.name):
     return ROIS.body.name
   elif has_roi_with_shape(ss, ROIS.external.name):
@@ -44,11 +36,19 @@ def body_roi_name(ss):
   else:
     return None
 
-
-# Gives a bolus ROI geometry (if any) belonging to this structure set.
-# If no bolus type ROI is present, None is returned.
-# If multiple bolus ROI geometries exists, the first instance is returned.
 def bolus(ss):
+  '''Gives a bolus ROI geometry (if any) belonging to this structure set.
+
+  Note that if multiple bolus ROI geometries exists, only the first
+  instance is returned.
+
+  Args:
+    ss (PyScriptObject): A RayStation StructureSet instance.
+
+  Returns:
+    PyScriptObject, NoneType: The ROIGeometry of the Bolus ROI (if present),
+      or None.
+  '''
   bolus_rg = None
   for rg in ss.RoiGeometries:
     if rg.OfRoi.Type == 'Bolus':
@@ -56,99 +56,37 @@ def bolus(ss):
       break
   return bolus_rg
 
-
-# Creates a dictionary with the names of all defined ROIs in the current structure set.
 def create_roi_dict(ss):
+  '''Creates a dictionary with the names of all defined ROIs (ROIs with contours)
+  in the current structure set.
+
+  Args:
+    ss (PyScriptObject): A RayStation StructureSet instance.
+
+  Returns:
+    dict: A dictionary with ROI names as key and True as value.
+  '''
   roi_dict = {}
-  roi = ss.RoiGeometries
-  for i in range(len(roi)):
-    if roi[i].HasContours():
-      roi_dict[roi[i].OfRoi.Name] = True
+  for i in range(len(ss.RoiGeometries)):
+    if ss.RoiGeometries[i].HasContours():
+      roi_dict[ss.RoiGeometries[i].OfRoi.Name] = True
   return roi_dict
 
+def determine_energy(ss, target_name):
+  '''Determines the energy quality to use (i.e. photons with or without filter)
+  based on the size of the target volume.
+  Returns the quality name (e.g. '6' or '6 FFF').
 
-# Creates a dictionary with the names of all undefined ROIs (ROIs lacking contours) in the current structure set.
-def create_roi_dict_not_contours(ss):
-  roi_dict = {}
-  roi = ss.RoiGeometries
-  for i in range(len(roi)):
-    if roi[i].HasContours() == False:
-      roi_dict[roi[i].OfRoi.Name] = True
-  return roi_dict
+  Args:
+    ss (PyScriptObject): A RayStation StructureSet instance.
+    target_name (str): The name of the target volume.
 
-
-# Creates a ROI where roi2 is subtracted from roi1 (if an overlap exists).
-# Note that these are our own ROI objects (not RayStation ROI objects).
-# (This check is achieved by temporarily creating a ROI in the patient model)
-#
-# Returns a boolean indicating whether there actually was an overlap between roi1 and roi2 or not.
-# Note that this means the created subtraction roi is not returned (just created).
-def create_roi_subtraction(pm, examination, ss, roi1, roi2, subtraction_name, threshold):
-  overlap = False
-  if has_named_roi_with_contours(ss, roi1.name) and has_named_roi_with_contours(ss, roi2.name):
-    subtraction = ROI.ROIAlgebra(subtraction_name, 'Undefined', 'Black', sourcesA = [roi1], sourcesB = [roi2], operator = 'Subtraction')
-    # In the rare case that this ROI already exists, delete it (to avoid a crash):
-    PMF.delete_roi(pm, subtraction.name)
-    PMF.create_algebra_roi(pm, examination, ss, subtraction)
-    # Is overlapping volume less than threshold?
-    if has_named_roi_with_contours(ss, subtraction.name):
-      if ss.RoiGeometries[roi1.name].GetRoiVolume() - ss.RoiGeometries[subtraction.name].GetRoiVolume() > threshold:
-        overlap = True
-  else:
-    GUIF.handle_missing_roi_for_derived_rois(subtraction_name, roi2.name)
-  return overlap
-
-
-# Gives the name of the CTV which is the primary target for this particular breast treatment plan.
-# The primary target CTV name varies based on whether the plan is partial breast, whole breast or locoregional breast (also fractionation may impact the name).
-def determine_breast_primary_target(ss):
-  # Default (Whole breast):
-  target = ROIS.ctv
-  if has_named_roi_with_contours(ss, ROIS.ctv_p.name):
-    # Locoregional:
-    target = ROIS.ctv_p
-  elif has_named_roi_with_contours(ss, ROIS.ctv_sb.name):
-    # Partial breast:
-    target = ROIS.ctv_sb
-  elif has_named_roi_with_contours(ss, ROIS.ctv_47.name):
-    # Normofractionated locoregional (legacy):
-    target = ROIS.ctv_50
-  return target
-
-
-# Determines the isocenter position to be used for the treatment plan.
-# If an appropriate ISO-POI is defined, its coordiantes will be used.
-# If not, a generic method will be used to determine a proper isocenter,
-# or for breast treatments, some special functions will be applied
-# based on treatment type (e.q. whole breast or locoregional) and technique (e.g. 3D-CRT or VMAT).
-def determine_isocenter(examination, ss, region_code, target, external, multiple_targets=False):
-  # Check if there is a POI which is meant to define the isocenter position:
-  iso = False
-  for p in ss.PoiGeometries:
-    # Check if we have a properly named 'ISO' POI:
-    if p.OfPoi.Name.upper() in ['ISO']:
-      name = p.OfPoi.Name
-      # Check if it has a defined geometry:
-      if ss.PoiGeometries[name].Point.x != sys.float_info.min:
-        isocenter = ss.PoiGeometries[name].Point
-        iso = True
-  # If no ISO POI was found, we need to determine the isocenter coordinates:
-  if iso == False:
-    if region_code in RC.breast_codes:
-      # Breast treatment:
-      isocenter = find_isocenter_vmat_breast(ss, target, region_code)
-    else:
-      # All other cases:
-      isocenter = find_isocenter(examination, ss, target, external, multiple_targets=multiple_targets)
-  return isocenter
-
-
-# Determine the energy quality (i.e. with or without filter) from the size of the target volume.
-# Returns the quality name (e.g. '6' or '6 FFF').
-def determine_energy(ss, target):
+  Returns:
+    str: The name of the chosen energy quality (e.g. "6" or "6 FFF").
+  '''
   threshold = 20
   # Establish start values:
-  center = ss.RoiGeometries[target].GetCenterOfRoi()
+  center = ss.RoiGeometries[target_name].GetCenterOfRoi()
   ptv_max_z = center.z #longitudinal direction
   ptv_min_z = center.z
   ptv_max_x = center.x #left - right / medial direction
@@ -186,53 +124,55 @@ def determine_energy(ss, target):
     energy = "6"
   return energy
 
+def determine_isocenter(examination, ss, region_code, target_name, external_name, multiple_targets=False):
+  '''Determines the isocenter position to be used for the treatment plan.
+  If an appropriate ISO-POI is defined, its coordiante will be used.
+  If not, a method will be used to determine a proper isocenter,
+  or for breast treatments, some special functions will be applied
+  based on treatment type (e.q. whole breast or locoregional).
 
-# Determine the treatment machine (i.e. with or without filter) from the size of the given target volume.
-# Returns the machine name (e.g. 'ALVersa' or 'ALVersa_FFF').
-def determine_energy_single_target(ss, target):
-  threshold = 20
-  # Establish start values:
-  center = ss.RoiGeometries[target].GetCenterOfRoi()
-  ptv_max_z = center.z #longitudinal direction
-  ptv_min_z = center.z
-  ptv_max_x = center.x #left - right / medial direction
-  ptv_min_x = center.x
-  ptv_max_y = center.y # anterior - posterior direction
-  ptv_min_y = center.y
-  # Iterate targets to find extreme boundary coordinates:
-  for roi in ss.RoiGeometries:
-    if roi.OfRoi.Name == target and roi.HasContours():
-      ptv_box = roi.GetBoundingBox()
-      ptv_box_max_z = ptv_box[1].z
-      ptv_box_min_z = ptv_box[0].z
-      ptv_box_max_x = ptv_box[1].x
-      ptv_box_min_x = ptv_box[0].x
-      ptv_box_max_y = ptv_box[1].y
-      ptv_box_min_y = ptv_box[0].y
-      if ptv_box_min_z < ptv_min_z:
-        ptv_min_z = ptv_box_min_z
-      if ptv_box_max_z > ptv_max_z:
-        ptv_max_z = ptv_box_max_z
-      if ptv_box_min_x < ptv_min_x:
-        ptv_min_x = ptv_box_min_x
-      if ptv_box_max_x > ptv_max_x:
-        ptv_max_x = ptv_box_max_x
-      if ptv_box_min_y < ptv_min_y:
-        ptv_min_y = ptv_box_min_y
-      if ptv_box_max_y > ptv_max_y:
-        ptv_max_y = ptv_box_max_y
-  dist_z = abs(ptv_max_z - ptv_min_z)
-  dist_y = abs(ptv_max_y - ptv_min_y)
-  dist_x = abs(ptv_max_x - ptv_min_x)
-  if dist_x < threshold and dist_y < threshold and dist_z < threshold:
-    energy = "6 FFF"
-  else:
-    energy = "6"
-  return energy
+  Args:
+    examination (PyScriptObject): A RayStation Examination instance.
+    ss (PyScriptObject): A RayStation StructureSet instance.
+    region_code (int): The region code of the treatment.
+    target_name (str): The name of the target ROI.
+    external_name (str): The name of the external ROI.
+    multiple_targets (bool): An indicator for whether we have multiple targets.
+      Deafults to False.
 
+  Returns:
+    PyScriptObject: A RayStation Point instance.
+  '''
+  # Check if there is a POI which is meant to define the isocenter position:
+  iso = False
+  for p in ss.PoiGeometries:
+    # Check if we have a properly named 'ISO' POI:
+    if p.OfPoi.Name.upper() in ['ISO']:
+      name = p.OfPoi.Name
+      # Check if it has a defined geometry:
+      if ss.PoiGeometries[name].Point.x != sys.float_info.min:
+        isocenter = ss.PoiGeometries[name].Point
+        iso = True
+  # If no ISO POI was found, we need to determine the isocenter coordinates:
+  if iso == False:
+    if region_code in RC.breast_codes:
+      # Breast treatment:
+      isocenter = find_isocenter_vmat_breast(ss, target_name, region_code)
+    else:
+      # All other cases:
+      isocenter = find_isocenter(examination, ss, target_name, external_name, multiple_targets=multiple_targets)
+  return isocenter
 
-# Determines the number of targets from indexed PTV's (for example used for stereotactic brain with multiple targets):
 def determine_nr_of_indexed_ptvs(ss):
+  '''Determines the number of targets by analyzing indexed PTVs
+  (for example used for stereotactic brain with multiple targets).
+
+  Args:
+    ss (PyScriptObject): A RayStation StructureSet instance.
+
+  Returns:
+    int: The determined number of targets.
+  '''
   nr_targets = 1
   if has_roi_with_shape(ss, ROIS.ptv2.name):
     nr_targets += 1
@@ -242,9 +182,17 @@ def determine_nr_of_indexed_ptvs(ss):
         nr_targets += 1
   return nr_targets
 
-
-# Determines the prescription target volume of the plan.
 def determine_target(ss, roi_dict, prescription):
+  '''Determines the name of the prescription target.
+
+  Args:
+    ss (PyScriptObject): A RayStation StructureSet instance.
+    roi_dict (dict): A ROI dictionary.
+    prescription (Prescription): A Prescription instance.
+
+  Returns:
+    str: The name of the determined target.
+  '''
   target = None
   # Round prescription dose:
   if prescription.total_dose == 67.5:
@@ -273,15 +221,27 @@ def determine_target(ss, roi_dict, prescription):
   else:
     GUIF.handle_missing_target(expected_targets, list(roi_dict.keys()))
 
+def find_isocenter(examination, ss, target_name, external_name, multiple_targets=False):
+  '''Determines the isocenter based on the CTV geometry, and if it does not
+  exist, either PTV, External or Body.
 
-# Determines the isocenter based on the CTV, and if it does not exist, the PTV, and External contour, (or the Body contour) provided for the given structure set.
-def find_isocenter(examination, ss, target, external, multiple_targets=False):
+  Args:
+    examination (PyScriptObject): A RayStation Examination instance.
+    ss (PyScriptObject): A RayStation StructureSet instance.
+    target_name (str): The name of the target ROI.
+    external_name (str): The name of the external ROI.
+    multiple_targets (bool): An indicator for whether we have multiple targets.
+      Deafults to False.
+
+  Returns:
+    PyScriptObject: A RayStation Point instance.
+  '''
   # Find center of target:
-  if has_named_roi_with_contours(ss, target):
-    center = ss.RoiGeometries[target].GetCenterOfRoi()
+  if has_named_roi_with_contours(ss, target_name):
+    center = ss.RoiGeometries[target_name].GetCenterOfRoi()
   # Determine x and y coordinate:
-  patient_center_y = roi_center_y(ss, external)
-  patient_center_x = roi_center_x(ss, external)
+  patient_center_y = roi_center_y(ss, external_name)
+  patient_center_x = roi_center_x(ss, external_name)
   # Patient should always be somewhat centered on the couch. A big offset in x value may be false (e.g. superman position).
   if abs(patient_center_x) > 5:
     patient_center_x = 0
@@ -333,12 +293,20 @@ def find_isocenter(examination, ss, target, external, multiple_targets=False):
     center.y = dy1 + patient_center_y
   return center
 
+def find_isocenter_vmat_breast(ss, target_name, region_code):
+  '''Determines the isocenter for VMAT breast.
 
-# Determines the isocenter for VMAT breast.
-def find_isocenter_vmat_breast(ss, target, region_code):
+  Args:
+    ss (PyScriptObject): A RayStation StructureSet instance.
+    target_name (str): The name of the target ROI.
+    region_code (int): The region code of the treatment.
+
+  Returns:
+    PyScriptObject: A RayStation Point instance.
+  '''
   # Find the center of the target ROI:
-  if has_named_roi_with_contours(ss, target):
-    isocenter = ss.RoiGeometries[target].GetCenterOfRoi()
+  if has_named_roi_with_contours(ss, target_name):
+    isocenter = ss.RoiGeometries[target_name].GetCenterOfRoi()
     # Determine the center x and y coordinate of the patient external contour:
     patient_center_x = roi_center_x(ss, ROIS.external.name)
     patient_center_y = roi_center_y(ss, ROIS.external.name)
@@ -362,60 +330,16 @@ def find_isocenter_vmat_breast(ss, target, region_code):
       isocenter.y = patient_center_y + delta_y1
     return isocenter
 
-
-# Finds the isocenter coordinate in the longitudinal, or z-direction:
-def find_isocenter_z(ss, target):
-  if has_named_roi_with_contours(ss, target):
-    isocenter = ss.RoiGeometries[target].GetCenterOfRoi()
-    ctv_upper = abs(isocenter.z)
-    ctv_lower = abs(isocenter.z)
-    for roi in ss.RoiGeometries:
-      if roi.OfRoi.Type in ['Ctv','Ptv'] and roi.HasContours():
-        ctv_box = roi.GetBoundingBox()
-        ctv_box_upper = ctv_box[1].z
-        ctv_box_lower = ctv_box[0].z
-        if abs(ctv_box_upper) < abs(ctv_upper):
-          ctv_upper = ctv_box_upper
-        if abs(ctv_box_lower) > abs(ctv_lower):
-          ctv_lower = ctv_box_lower
-    middle_point = abs(ctv_upper - ctv_lower)/2
-    isocenter.z = ctv_lower + middle_point
-    return isocenter.z
-
-
-# Returns the most caudal coordinate of the given roi geometry.
-def find_lower_z(ss, roi_geometry):
-  box = ss.RoiGeometries[roi_geometry].GetBoundingBox()
-  return box[0].z
-
-
-# Returns the most caudal coordinate of the given roi geometry.
-def find_upper_z(ss, roi_geometry):
-  box = ss.RoiGeometries[roi_geometry].GetBoundingBox()
-  return box[1].z
-
-
-# Returns true if the structure set contains a ROI with the given name.
-def has_roi(ss, name):
-  match = False
-  for roi in ss.RoiGeometries:
-    if roi.OfRoi.Name == name:
-      match = True
-      break
-  return match
-
-
-# Returns true if any rois have a contour in this stucture set.
-def has_roi_with_contours(ss):
-  match = False
-  for roi in ss.RoiGeometries:
-    if roi.HasContours():
-      match = True
-      break
-  return match
-
-# Returns true if any rois have a contour in this stucture set.
 def has_named_roi_with_contours(ss, name):
+  '''Checks if a structure set has a matching ROI geometry with a contour.
+
+  Args:
+    ss (PyScriptObject): A RayStation StructureSet instance.
+    name (str): The name of a ROI.
+
+  Returns:
+    bool: True if a matching ROI geometry with contours exists. False if not.
+  '''
   match = False
   for roi in ss.RoiGeometries:
     if roi.OfRoi.Name == name and roi.HasContours():
@@ -423,8 +347,50 @@ def has_named_roi_with_contours(ss, name):
       break
   return match
 
-# Returns true if the structure set contains a ROI with a defined volume matching the given name.
+def has_roi(ss, name):
+  '''Checks if a structure set has a matching ROI.
+
+  Args:
+    ss (PyScriptObject): A RayStation StructureSet instance.
+    name (str): The name of a ROI.
+
+  Returns:
+    bool: True if a matching ROI exists. False if not.
+  '''
+  match = False
+  for roi in ss.RoiGeometries:
+    if roi.OfRoi.Name == name:
+      match = True
+      break
+  return match
+
+def has_roi_with_contours(ss):
+  '''Checks if a structure set has any ROI geometry with a contour.
+
+  Args:
+    ss (PyScriptObject): A RayStation StructureSet instance.
+
+  Returns:
+    bool: True if any ROI geometry with contours exists. False if not.
+  '''
+  match = False
+  for roi in ss.RoiGeometries:
+    if roi.HasContours():
+      match = True
+      break
+  return match
+
 def has_roi_with_shape(ss, name):
+  '''Checks if a structure set has a matching ROI geometry with a primary shape.
+
+  Args:
+    ss (PyScriptObject): A RayStation StructureSet instance.
+    name (str): The name of a ROI.
+
+  Returns:
+    bool: True if a matching ROI geometry with primary shape exists.
+      False if not.
+  '''
   match = False
   for roi in ss.RoiGeometries:
     if roi.OfRoi.Name == name and roi.PrimaryShape:
@@ -432,20 +398,37 @@ def has_roi_with_shape(ss, name):
       break
   return match
 
+def is_approved_roi_structure(ss, roi_name):
+  '''Checks if a specified ROI is approved in this structure set.
 
-# Returns True if the given target and oar ROIs overlap.
-def is_target_oar_overlapping(ss, target, oar):
-  center = ss.RoiGeometries[oar].GetCenterOfRoi()
-  roi_box = ss.RoiGeometries[target].GetBoundingBox()
+  Args:
+    ss (PyScriptObject): A RayStation StructureSet instance.
+    roi_name (str): The name of a ROI.
+
+  Returns:
+    bool: True if a matching ROI geometry with contours exists. False if not.
+  '''
   match = False
-  if center.x > roi_box[0].x and center.x < roi_box[1].x and center.y > roi_box[0].y and center.y < roi_box[1].y:
-    match = True
+  for sub_ss in ss.SubStructureSets:
+    if sub_ss.Review:
+      if sub_ss.Review.ApprovalStatus == 'Approved':
+        try:
+          if roi_name in sub_ss.RoiStructures:
+            match = True
+        except:
+          pass
   return match
 
-
-# Determines if the volume of PTV that overlaps with OARs is less than a given threshold
-# (Used to determine whether to use single or dual arc VMAT at the moment)
 def partial_brain_conflict_oars(ss):
+  '''Determines if the volume of PTV that overlaps with OARs is less than a
+  given threshold.
+
+  Args:
+    ss (PyScriptObject): A RayStation StructureSet instance.
+
+  Returns:
+    bool: True PTV is determined to overlap OARs. False if not.
+  '''
   threshold = 3
   if has_named_roi_with_contours(ss, ROIS.ptv_and_oars.name):
     if ss.RoiGeometries[ROIS.ptv.name].GetRoiVolume() - ss.RoiGeometries[ROIS.ptv_and_oars.name].GetRoiVolume() < threshold:
@@ -453,11 +436,82 @@ def partial_brain_conflict_oars(ss):
     else:
       return False
 
+def rg(ss, roi_name):
+  '''Gives a ROI geometry matching the given ROI name in the given structure set.
 
-# Checks if there is an overlap between the two given ROI objects.
-# Note that these are our own ROI objects (not RayStation ROI objects).
-# (This check is achieved by temporarily creating a ROI in the patient model)
+  Args:
+    ss (PyScriptObject): A RayStation StructureSet instance.
+    roi_name (str): The name of a ROI.
+
+  Returns:
+    PyScriptObject: A matching ROI geometry.
+  '''
+  for rg in ss.RoiGeometries:
+    if rg.OfRoi.Name == roi_name:
+      return rg
+
+def roi_center_x(ss, roi_name):
+  '''Finds the center point of the ROI in the x axis.
+
+  Args:
+    ss (PyScriptObject): A RayStation StructureSet instance.
+    roi_name (str): The name of a ROI.
+
+  Returns:
+    float: An X coordinate.
+  '''
+  roi_box = ss.RoiGeometries[roi_name].GetBoundingBox()
+  roi_x_middle = (roi_box[1].x-roi_box[0].x)/2
+  roi_x = roi_box[0].x + roi_x_middle
+  return roi_x
+
+def roi_center_y(ss, roi_name):
+  '''Finds the center point of the ROI in the y axis.
+
+  Args:
+    ss (PyScriptObject): A RayStation StructureSet instance.
+    roi_name (str): The name of a ROI.
+
+  Returns:
+    float: A Y coordinate.
+  '''
+  roi_box = ss.RoiGeometries[roi_name].GetBoundingBox()
+  roi_y_middle = (roi_box[1].y-roi_box[0].y)/2
+  roi_y = roi_box[0].y + roi_y_middle
+  return roi_y
+
+def roi_center_z(ss, roi_name):
+  '''Finds the center point of the ROI in the z axis.
+
+  Args:
+    ss (PyScriptObject): A RayStation StructureSet instance.
+    roi_name (str): The name of a ROI.
+
+  Returns:
+    float: A Z coordinate.
+  '''
+  roi_box = ss.RoiGeometries[roi_name].GetBoundingBox()
+  roi_z_middle = (roi_box[1].z-roi_box[0].z)/2
+  roi_z = roi_box[0].z + roi_z_middle
+  return roi_z
+
 def roi_overlap(pm, examination, ss, roi1, roi2, threshold):
+  '''Checks if there is an overlap between the two given ROI objects.
+  Note that these are our own ROI objects (not RayStation ROI objects).
+  (This check is achieved by temporarily creating a ROI in the patient model)
+
+  Args:
+    pm (PyScriptObject): A RayStation PatientModel instance.
+    examination (PyScriptObject): A RayStation Examination instance.
+    ss (PyScriptObject): A RayStation StructureSet instance.
+    roi1 (ROI): The ROI which makes up source A.
+    roi2 (ROI): The ROI which makes up source B.
+    threshold (float): The threshold volume (in cm^3) for which to say we
+      have a meaningful overlap.
+
+  Returns:
+    bool: True if an overlap is determined. False if not.
+  '''
   subtraction = ROI.ROIAlgebra(roi1.name + '-' + roi2.name, 'Undefined', 'Black', sourcesA = [roi1], sourcesB = [roi2], operator = 'Subtraction')
   # In the rare case that this ROI already exists, delete it (to avoid a crash):
   PMF.delete_roi(pm, subtraction.name)
@@ -469,34 +523,3 @@ def roi_overlap(pm, examination, ss, roi1, roi2, threshold):
       overlap = True
   PMF.delete_roi(pm, subtraction.name)
   return overlap
-
-
-# Returns a ROI Geometry matching the given ROI name in the given structure set.
-def rg(ss, roi_name):
-  for rg in ss.RoiGeometries:
-    if rg.OfRoi.Name == roi_name:
-      return rg
-
-
-# Finds the center point  in the x direction
-def roi_center_x(ss, roi):
-  roi_box = ss.RoiGeometries[roi].GetBoundingBox()
-  roi_x_middle = (roi_box[1].x-roi_box[0].x)/2
-  roi_x = roi_box[0].x + roi_x_middle
-  return roi_x
-
-
-# Finds the center point  in the y direction
-def roi_center_y(ss, roi):
-  roi_box = ss.RoiGeometries[roi].GetBoundingBox()
-  roi_y_middle = (roi_box[1].y-roi_box[0].y)/2
-  roi_y = roi_box[0].y + roi_y_middle
-  return roi_y
-
-
-# Finds the center point  in the z direction
-def roi_center_z(ss, roi):
-  roi_box = ss.RoiGeometries[roi].GetBoundingBox()
-  roi_z_middle = (roi_box[1].z-roi_box[0].z)/2
-  roi_z = roi_box[0].z + roi_z_middle
-  return roi_z

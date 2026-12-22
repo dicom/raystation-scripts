@@ -156,8 +156,6 @@ def main():
   indexed_targets = [ROIS.ctv1.name, ROIS.ctv2.name, ROIS.ctv3.name, ROIS.ctv4.name]
   if prescription.is_stereotactic():
     energy_name = '6 FFF'
-  elif target in indexed_targets and palliative_choices[0] in ['sep_beamset_sep_iso', 'sep_plan']:
-    energy_name = SSF.determine_energy_single_target(ss, target)
   else:
     # Determine the energy quality from the size of the target volume:
     energy_name = SSF.determine_energy(ss, target)
@@ -255,7 +253,7 @@ def main():
 
 
   # Determine site:
-  site = SF.site(case, pm, examination, ss, plan, prescriptions, target, option=inferior_robustness_breast)
+  site = SF.site(case, pm, examination, ss, plan, prescriptions, option=inferior_robustness_breast)
 
 
   # Use robust optimization for breast:

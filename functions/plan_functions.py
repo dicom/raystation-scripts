@@ -1,7 +1,5 @@
 '''This file contains a collection of convenience functions for RayStation TreatmentPlan instances.'''
 
-# Import system libraries:
-import clr, sys
 
 # Import local files:
 import clinical_goals
@@ -51,7 +49,7 @@ def create_additional_palliative_beamsets_prescriptions_and_beams(plan, examinat
       if not isocenter:
         if SSF.has_named_roi_with_contours(ss, 'PTV' + str(i+1)):
           isocenter = SSF.determine_isocenter(examination, ss, region_code, 'PTV' + str(i+1), external_name)
-          energy_name = SSF.determine_energy_single_target(ss, 'PTV'+str(i+1))
+          energy_name = SSF.determine_energy(ss, 'PTV'+str(i+1))
         else:
           GUIF.handle_missing_ptv()
       # Set up beam set and prescription:

@@ -79,7 +79,7 @@ homogeneity_index = 'HomogeneityIndex'
 conformity_index = 'ConformityIndex'
 
 
-def setup_clinical_goals(ss, es, site, prescription, target, ignore_identical = False):
+def setup_clinical_goals(ss, es, site, prescription, ignore_identical = False):
   '''Creates clinical goals in RayStation based on clinical goal objects from the given Site, using the given
   prescription to determine target clinical goals as well as doing EQD2 conversion on OAR clinical goals.
 
@@ -87,7 +87,6 @@ def setup_clinical_goals(ss, es, site, prescription, target, ignore_identical = 
     es (PyScriptObject): The RayStation EvaluationSetup instance (in which the clinical goal is to be created).
     site (Site): The Site instance containing lists of clinical goals to set up.
     prescription (Prescription): The Prescription instance for this beam set.
-    target (ROI): The target ROI for this beam set.
     ignore_identical (bool): If True, the function will not display a warning if an
       identical clinical goal already exists. Defaults to False.
   '''
