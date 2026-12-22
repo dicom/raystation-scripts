@@ -204,6 +204,24 @@ class TSCase(object):
       else:
         return t.succeed()
 
+  def z_water_roi_density_override_test(self):
+    '''Tests that the zWater ROI (if present) does not contain a density override (material).'''
+    t = TEST.Test("ROI 'zWater' skal ikke ha en tetthets-overstyring (material/density override).", False, self.param)
+    z_water = None
+    for roi in self.case.PatientModel.RegionsOfInterest:
+      if roi.Name == 'zWater':
+        z_water = roi
+        break
+    if z_water:
+      if z_water.RoiMaterial != None:
+        try:
+          found = z_water.RoiMaterial.OfMaterial.Name
+        except Exception:
+          found = 'Material'
+        return t.fail(found)
+      else:
+        return t.succeed()
+
   def case_has_prosthesis_roi_if_metal_is_present_in_examination_test(self):
     '''Tests that the case has a "Prosthesis" ROI if the examination contains metal
     (has a max HU of 3000 or more).

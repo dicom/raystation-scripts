@@ -428,6 +428,7 @@ def perform_quality_control(patient, case, plan):
   ts_case.dibh_control_examinations_present_on_dibh_case_test()
   ts_case.ctv_not_contracted_from_external_for_breast_case_with_virtual_bolus_test()
   ts_case.virtual_bolus_without_density_override_test()
+  ts_case.z_water_roi_density_override_test()
   #ts_case.case_has_prosthesis_roi_if_metal_is_present_in_examination_test()
 
   # Examination tests:
