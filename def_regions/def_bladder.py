@@ -71,7 +71,7 @@ class DefBladder(object):
     ctv_p = ROI.ROIExpanded(ROIS.ctv_p.name, ROIS.ctv_p.type, COLORS.ctv,
       source = ROIS.gtv_p, margins = MARGINS.uniform_5mm_expansion
     )
-    ctv_e = ROI.ROIExpanded(ROIS.ctv_e.name, ROIS.ctv_e.type, COLORS.ctv, source = ROIS.bladder, margins = MARGINS.zero)
+    ctv_e = ROI.ROI('CTVe', 'Ctv', COLORS.ctv)
     ctv =  ROI.ROIAlgebra(ROIS.ctv.name, ROIS.ctv.type, COLORS.ctv,
       sourcesA=[ctv_p], sourcesB=[ctv_e], marginsA = MARGINS.zero, marginsB = MARGINS.zero
     )
