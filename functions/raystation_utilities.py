@@ -355,24 +355,6 @@ def roi_type(ss, type):
       match = True
   return match
 
-def soc_length(collection):
-  '''Gives the length of a PyScriptObjectCollection.
-
-  FIXME: In earlier versions it may have been the case that this script collection
-  didnt respond to the len() method, but it seems to work now, so this
-  function may not be needed anymore.
-
-  Args:
-    collection (PyScriptObjectCollection): A RayStation StructureSet instance.
-
-  Returns:
-    int: The length of the collection.
-  '''
-  nr = 0
-  for items in collection:
-    nr += 1
-  return nr
-
 def ss_poi_geometry(beam_set, poi):
   '''Gets the strucutre set PoiGeometry which corresponds to the given
   PointOfInterest (in a given beam set).
